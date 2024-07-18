@@ -26,7 +26,10 @@ second interval.
 
 See huidobro2022.
 """
-function subsethood(interval1::Interval, interval2::Interval)
+function subsethood(
+    interval1::Interval{T},
+    interval2::Interval{T},
+) where {T<:Number}
     intersect = intersection(interval1, interval2)
 
     if intersect === nothing
@@ -47,7 +50,10 @@ each other.
 
 Values are in [0, 1] with 1 being achieved if the intervals are the same.
 """
-function subsethood_mean(interval1::Interval, interval2::Interval)
+function subsethood_mean(
+    interval1::Interval{T},
+    interval2::Interval{T},
+) where {T<:Number}
     ssh1 = subsethood(interval1, interval2)
     ssh2 = subsethood(interval2, interval1)
     return (ssh1 + ssh2) / 2.0
@@ -66,10 +72,10 @@ interval; traversals of a certain data point `x` can be caused by different
 dimensions.
 """
 function traversed_indices(
-    interval1::Interval,
-    interval2::Interval,
-    X::AbstractMatrix{Float64},
-)
+    interval1::Interval{T},
+    interval2::Interval{T},
+    X::AbstractMatrix{T},
+) where {T<:Number}
     # NOTE I could speed this up by precomputing all `elemof(X, interval1)` and
     # `elemof(X, interval2)` vectors and only computing and checking the hull if
     # necessary (i.e. if its not in one of the two intervals themselves) since I
@@ -93,10 +99,10 @@ some data points may be counted multiple times if they are traversed by multiple
 bounds.
 """
 function traversal_count(
-    interval1::Interval,
-    interval2::Interval,
-    X::AbstractMatrix{Float64},
-)
+    interval1::Interval{T},
+    interval2::Interval{T},
+    X::AbstractMatrix{T},
+) where {T<:Number}
     idx_trav_l, idx_trav_u = traversed_indices(interval1, interval2, X)
     return sum(idx_trav_l) + sum(idx_trav_u)
 end
@@ -105,7 +111,7 @@ end
 Given input data `X`, build a traversal count–based similarity function for
 intervals.
 """
-function simf_traversal_count_raw(X::AbstractMatrix{Float64})
+function simf_traversal_count_raw(X::AbstractMatrix{T}) where {T<:Number}
     return (i1, i2) -> -traversal_count(i1, i2, X)
 end
 
@@ -116,7 +122,7 @@ intervals; mitigate punishing large intervals by taking the `DX`th root.
 Larger values means “more similar”, the highest possible values is 0 (i.e. this
 is a negated dissimilarity measure).
 """
-function simf_traversal_count_root(X::AbstractMatrix{Float64})
+function simf_traversal_count_root(X::AbstractMatrix{T}) where {T<:Number}
     function simf(i1, i2)
         idx_trav_l, idx_trav_u = traversed_indices(i1, i2, X)
         ns_trav = [sum(idx_trav_l; dims=1) sum(idx_trav_u; dims=1)]
@@ -134,10 +140,10 @@ columns correspond to intervals from the second set. I.e. the value at
 index `2,3` corresponds `simf(intervals1[2], intervals2[3])`.
 """
 function similarities_pairwise(
-    intervals1::AbstractVector{Interval},
-    intervals2::AbstractVector{Interval};
+    intervals1::AbstractVector{Interval{T}},
+    intervals2::AbstractVector{Interval{T}};
     simf::Function=subsethood_mean,
-)
+) where {T<:Number}
     K1 = length(intervals1)
     K2 = length(intervals2)
 
@@ -152,10 +158,10 @@ function similarities_pairwise(
 end
 
 function idx_mapping(
-    intervals1::AbstractVector{Interval},
-    intervals2::AbstractVector{Interval};
+    intervals1::AbstractVector{Interval{T}},
+    intervals2::AbstractVector{Interval{T}};
     simf::Function=subsethood_mean,
-)
+) where {T<:Number}
     sims_pairwise = similarities_pairwise(intervals1, intervals2; simf=simf)
     return idx_mapping(sims_pairwise)
 end
@@ -198,10 +204,10 @@ first set and one starting from the second set).
 function similarities end
 
 function similarities(
-    intervals1::AbstractVector{Interval},
-    intervals2::AbstractVector{Interval};
+    intervals1::AbstractVector{Interval{T}},
+    intervals2::AbstractVector{Interval{T}};
     simf::Function=subsethood_mean,
-)
+) where {T<:Number}
     sims_pairwise = similarities_pairwise(intervals1, intervals2; simf=simf)
     return similarities(sims_pairwise)
 end
@@ -219,10 +225,10 @@ the two measures in the two directions).
 function similarity end
 
 function similarity(
-    intervals1::AbstractVector{Interval},
-    intervals2::AbstractVector{Interval};
+    intervals1::AbstractVector{Interval{T}},
+    intervals2::AbstractVector{Interval{T}};
     simf::Function=subsethood_mean,
-)
+) where {T<:Number}
     return sum(similarities(intervals1, intervals2; simf=simf)) / 2
 end
 

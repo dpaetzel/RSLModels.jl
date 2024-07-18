@@ -78,7 +78,7 @@ function elemof(x, interval::Nothing)
     return false
 end
 
-function elemof(x::AbstractVector{Float64}, interval::Interval)
+function elemof(x::AbstractVector{T}, interval::Interval{T}) where {T<:Number}
     # This has been made enormously ugly by the fact that I need to allow for
     # closed/open options at the bound level.
     for dim in 1:dimensions(interval)
@@ -102,7 +102,11 @@ function elemof(x::AbstractVector{Float64}, interval::Interval)
     return true
 end
 
-function elemof(X::AbstractMatrix{Float64}, interval::Interval; usemmap=false)
+function elemof(
+    X::AbstractMatrix{T},
+    interval::Interval{T};
+    usemmap=false,
+) where {T<:Number}
     N = size(X, 1)
     # TODO Return the handle as well so it can be closed (same for all other
     # mmap usages)
