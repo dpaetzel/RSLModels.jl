@@ -1,9 +1,22 @@
 using Test
 using TestSetExtensions
 
-@testset ExtendedTestSet "All tests" begin
-    # This allows me to run tests selectively (by their filename without
-    # extension). If the user does not specify anything, all `.jl` files
-    # in the `/test` directory are run.
-    @includetests ARGS
+# Use selective testing setup similar to BetaML.jl.
+function addtests(args, name)
+    nargs = length(args)
+    if "all" in args || name in args || nargs == 0
+        @info "Running '$name' tests"
+        include("$name.jl")
+    end
+end
+
+# To not run all tests, do:
+#
+# using Pkg; Pkg.test(; test_args=["ga"])
+if "all" in ARGS
+    @info "Running ALL tests available"
+end
+
+for name in ["models", "intervals"]
+    addtests(ARGS, name)
 end
