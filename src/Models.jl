@@ -11,7 +11,7 @@ using ..LocalModels
 using ..Parameters
 
 export Model, dimensions, draw_data, draw_model, match
-export output, output_mean, output_variance
+export output, output_dist, output_mean, output_variance
 
 # Bind these to shorter names for convenience.
 const xmin = Intervals.xmin
@@ -92,9 +92,9 @@ function draw_inputs(
 ) where {T<:Number}
     X = if usemmap
         (path_X, io_X) = mktemp()
-        mmap(io_X, Matrix{T}, (n, dims))
+        mmap(io_X, Matrix{T}, (dims, n))
     else
-        Matrix{T}(undef, (n, dims))
+        Matrix{T}(undef, (dims, n))
     end
     rand!(rng, Uniform{T}(x_min, x_max), X)
     return X
@@ -114,15 +114,21 @@ function match(
     return elemof(X, model.conditions; usemmap=usemmap)
 end
 
-function draw_data(model::Model, n; usemmap=false)
+function draw_data(model::Model{T}, n::Int; usemmap=false) where {T<:Number}
     return draw_data(Random.default_rng(), model, n; usemmap=usemmap)
 end
 
-function draw_data(rng::AbstractRNG, model::Model, n; usemmap=false)
+function draw_data(
+    rng::AbstractRNG,
+    model::Model{T},
+    n::Int;
+    usemmap=false,
+) where {T<:Number}
     X = draw_inputs(
         rng,
         dimensions(model),
-        n;
+        n,
+        T;
         x_min=model.x_min,
         x_max=model.x_max,
         usemmap=usemmap,
@@ -154,28 +160,13 @@ Given inputs `X`, sample for each the respective output distribution.
 - `usemmap::Bool=false`: Whether to memory-map large arrays.
 """
 function AbstractModels.output(
-    model::Model{T},
-    X::AbstractMatrix{T};
-    matching_matrix::AbstractMatrix{Bool}=match(model, X),
-    usemmap=false,
-) where {T<:Number}
-    return AbstractModels.output(
-        Random.default_rng(),
-        model,
-        X;
-        matching_matrix=matching_matrix,
-        usemmap=usemmap,
-    )
-end
-
-function AbstractModels.output(
     rng::AbstractRNG,
     model::Model{T},
     X::AbstractMatrix{T};
     matching_matrix::AbstractMatrix{Bool}=match(model, X),
     usemmap=false,
 ) where {T<:Number}
-    N = size(X, 1)
+    N = size(X, 2)
     models = model.local_models
     K = length(models)
 
@@ -194,7 +185,7 @@ function AbstractModels.output(
     # TODO Resolve duplication with `mixing`
     for n in 1:N
         for k in 1:K
-            outs[k] = AbstractModels.output(rng, models[k], X[n])
+            outs[k] = AbstractModels.output(rng, models[k], X[:, n])
             mixs[k] = models[k].coef_mix * matching_matrix[n, k]
         end
         # Mixing coefficients are allowed to be `Inf` but these cases need
@@ -210,6 +201,18 @@ function AbstractModels.output(
     end
     return y
 end
+AbstractModels.output(
+    model::Model{T},
+    X::AbstractMatrix{T};
+    matching_matrix::AbstractMatrix{Bool}=match(model, X),
+    usemmap=false,
+) where {T<:Number} = AbstractModels.output(
+    Random.default_rng(),
+    model,
+    X;
+    matching_matrix=matching_matrix,
+    usemmap=usemmap,
+)
 
 """
     output_dist(model::Model, X; matching_matrix=match(model, X))

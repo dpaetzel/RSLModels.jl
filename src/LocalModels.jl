@@ -5,12 +5,12 @@ using Distributions
 using LinearAlgebra
 using Mmap
 using Random
-using Reexport
 using StatsBase
 
-@reexport using ..AbstractModels
+using ..AbstractModels
 
 export ConstantModel, draw_constantmodel
+export output, output_dist, output_mean, output_variance
 
 str_independent = """
 Note that, for constant models, the output distribution is independent from
@@ -105,7 +105,7 @@ function AbstractModels.output(
     X::AbstractMatrix{T};
     usemmap=false,
 ) where {T<:Number}
-    N = size(X, 1)
+    N = size(X, 2)
     y = if usemmap
         (path_y, io_y) = mktemp(tempdir())
         mmap(io_y, Vector{T}, N)
@@ -113,7 +113,7 @@ function AbstractModels.output(
         Vector{T}(undef, N)
     end
     for i in 1:N
-        # No need to provide `X[i, :]` here since `ConstantModel`s ignore it
+        # No need to provide `X[:, i]` here since `ConstantModel`s ignore it
         # anyway.
         y[i] = AbstractModels.output(rng, model, nothing)
     end
@@ -126,6 +126,16 @@ AbstractModels.output(
 ) where {T<:Number} = rand(rng, model.dist_out)
 AbstractModels.output(model::ConstantModel{T}, x::Any) where {T<:Number} =
     AbstractModels.output(Random.default_rng(), model, x)
+
+function AbstractModels.output_dist(
+    model::ConstantModel{T},
+    X::AbstractMatrix{T},
+) where {T<:Number}
+    N = size(X, 2)
+    return repeat([model.dist_out], N)
+end
+AbstractModels.output_dist(model::ConstantModel{T}, ::Any) where {T<:Number} =
+    model.dist_out
 
 # TODO Implement usemmap for output_mean?
 # TODO Implement usemmap for output_variance?
@@ -142,7 +152,7 @@ function AbstractModels.output_mean(
     model::ConstantModel{T},
     X::AbstractMatrix{T},
 ) where {T<:Number}
-    N = size(X, 1)
+    N = size(X, 2)
     mean_out = mean(model.dist_out)
     return repeat([mean_out], N)
 end
@@ -182,7 +192,7 @@ function AbstractModels.output_variance(
     model::ConstantModel{T},
     X::AbstractMatrix{T},
 ) where {T<:Number}
-    return repeat([var(model.dist_out)], size(X, 1))
+    return repeat([var(model.dist_out)], size(X, 2))
 end
 
 end

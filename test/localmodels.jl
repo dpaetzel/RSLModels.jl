@@ -1,3 +1,4 @@
+using Distributions
 using RSLModels.LocalModels
 using Random
 
@@ -8,13 +9,15 @@ dim = 3
         model = draw_constantmodel(T)
 
         N = 100
-        X = rand(T, N, dim)
+        X = rand(T, dim, N)
 
-        @test AbstractModels.output(model, X[:, 1]) isa T
-        @test AbstractModels.output(model, X) isa AbstractVector{T}
-        @test AbstractModels.output_mean(model, X[:, 1]) isa T
-        @test AbstractModels.output_mean(model, X) isa AbstractVector{T}
-        @test AbstractModels.output_variance(model, X) isa AbstractVector{T}
+        @test output(model, X[:, 1]) isa T
+        @test output(model, X) isa AbstractVector{T}
+        @test output_dist(model, X[:, 1]) isa Distribution
+        @test output_dist(model, X) isa AbstractVector{<:Distribution}
+        @test output_mean(model, X[:, 1]) isa T
+        @test output_mean(model, X) isa AbstractVector{T}
+        @test output_variance(model, X) isa AbstractVector{T}
     end
 end
 
@@ -22,11 +25,13 @@ end
     T = Float32
     model = draw_constantmodel(T)
     N = 100
-    X = rand(T, N, dim)
+    X = rand(T, dim, N)
 
-    @test AbstractModels.output(model, X[:, 1]) isa T
-    @test size(AbstractModels.output(model, X)) == (N,)
-    @test AbstractModels.output_mean(model, X[:, 1]) isa T
-    @test size(AbstractModels.output_mean(model, X)) == (N,)
-    @test size(AbstractModels.output_variance(model, X)) == (N,)
+    @test output(model, X[:, 1]) isa T
+    @test size(output(model, X)) == (N,)
+    @test output_dist(model, X[:, 1]) isa Distribution
+    @test size(output_dist(model, X)) == (N,)
+    @test output_mean(model, X[:, 1]) isa T
+    @test size(output_mean(model, X)) == (N,)
+    @test size(output_variance(model, X)) == (N,)
 end

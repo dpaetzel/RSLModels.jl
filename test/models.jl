@@ -1,3 +1,4 @@
+using Distributions
 using RSLModels.Models
 using Random
 
@@ -7,7 +8,7 @@ model = draw_model(dim)
 T = Float32
 N = 100
 K = length(model.conditions)
-X = rand(T, N, dim)
+X = rand(T, dim, N)
 
 @test size(output(model, X)) == (N,)
 @test size(output_mean(model, X)) == (N,)
@@ -36,3 +37,37 @@ seed = 1122
 X1 = Models.draw_inputs(Random.Xoshiro(seed), 7, 200; usemmap=true)
 X2 = Models.draw_inputs(Random.Xoshiro(seed), 7, 200; usemmap=false)
 @test all(X1 .== X2)
+
+@testset "Model output types" begin
+    dims = 3
+    for T in [Float32, Float64]
+        model = draw_model(dims, T)
+
+        n = 100
+
+        @test Models.draw_inputs(dims, n, T) isa AbstractMatrix{T}
+        X, y, matching_matrix = draw_data(model, n)
+        @test X isa AbstractMatrix{T}
+        @test y isa AbstractVector{T}
+        @test matching_matrix isa AbstractMatrix{Bool}
+
+        X = rand(T, dim, N)
+        @test output(model, X) isa AbstractVector{T}
+        @test output_dist(model, X) isa AbstractVector{<:Distribution}
+        @test output_mean(model, X) isa AbstractVector{T}
+        @test output_variance(model, X) isa AbstractVector{T}
+    end
+end
+
+@testset "Model output shapes" begin
+    dims = 3
+    T = Float32
+    model = draw_model(dims, T)
+    n = 100
+    X = rand(T, dim, n)
+
+    @test size(output(model, X)) == (n,)
+    @test size(output_dist(model, X)) == (n,)
+    @test size(output_mean(model, X)) == (n,)
+    @test size(output_variance(model, X)) == (n,)
+end

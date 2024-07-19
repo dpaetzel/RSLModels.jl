@@ -107,7 +107,7 @@ function elemof(
     interval::Interval{T};
     usemmap=false,
 ) where {T<:Number}
-    N = size(X, 1)
+    N = size(X, 2)
     # TODO Return the handle as well so it can be closed (same for all other
     # mmap usages)
     if usemmap
@@ -117,7 +117,7 @@ function elemof(
         out = Array{Bool}(undef, N)
     end
     for n in 1:N
-        out[n] = elemof(view(X, n, :), interval)
+        out[n] = elemof(view(X, :, n), interval)
     end
     return out
 end
@@ -127,7 +127,7 @@ function elemof(
     intervals::AbstractVector{Interval{T}};
     usemmap=false,
 ) where {T<:Number}
-    N = size(X, 1)
+    N = size(X, 2)
     K = length(intervals)
 
     if usemmap
@@ -141,7 +141,7 @@ function elemof(
     # https://docs.julialang.org/en/v1/manual/performance-tips/#man-performance-column-major
     for k in 1:K
         for n in 1:N
-            out[n, k] = elemof(view(X, n, :), intervals[k])
+            out[n, k] = elemof(view(X, :, n), intervals[k])
         end
     end
     return out
@@ -157,9 +157,9 @@ function elemof!(
     X::AbstractMatrix{T},
     interval::Interval{T},
 ) where {T<:Number}
-    N = size(X, 1)
+    N = size(X, 2)
     for n in 1:N
-        out[n] = elemof(view(X, n, :), interval)
+        out[n] = elemof(view(X, :, n), interval)
     end
     return nothing
 end
@@ -409,7 +409,7 @@ function draw_intervals(
 ) where {T<:Number}
     X::Matrix{T} = if usemmap
         (path_X, io_X) = mktemp(tempdir())
-        X = mmap(io_X, Matrix{T}, (n_samples, dims))
+        X = mmap(io_X, Matrix{T}, (dims, n_samples))
         # Note that we use in-place `rand!` here not only for performance
         # reasons but also because this means that the RNG is in the same state
         # after initializing `X` independent of whether we memory-map or not.
@@ -419,7 +419,7 @@ function draw_intervals(
         # difficulties
         X
     else
-        X = rand(rng, T, n_samples, dims) .* (x_max - x_min)
+        X = rand(rng, T, dims, n_samples) .* (x_max - x_min)
         X
     end
 
@@ -459,7 +459,7 @@ function draw_intervals(
     n_intervals_max::Int=1000,
     verbosity::Int=0,
 ) where {T<:Number}
-    n_samples, DX = size(X)
+    DX, n_samples = size(X)
     M = Matrix{Bool}(undef, n_samples, n_intervals_max)
     matched = fill(false, n_samples)
     intervals::Vector{Interval{T}} = Interval{T}[]
@@ -478,7 +478,7 @@ function draw_intervals(
         # probably not wanted. However, filtering for unmatched `x` is probably
         # not that much cheaper than just trying any `x` and possibly discarding
         # the interval.
-        x = X[idx, :]
+        x = X[:, idx]
 
         interval = draw_interval(
             rng,
