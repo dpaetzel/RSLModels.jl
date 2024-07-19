@@ -24,3 +24,15 @@ seed = 1123
 y1 = output(Random.Xoshiro(seed), model, X)
 y2 = output(Random.Xoshiro(seed), model, X)
 @test all(y1 .== y2)
+
+# `usemmap` should not change the result.
+
+seed = 1123
+y1 = output(Random.Xoshiro(seed), model, X; usemmap=true)
+y2 = output(Random.Xoshiro(seed), model, X; usemmap=false)
+@test all(y1 .== y2)
+
+seed = 1122
+X1 = Models.draw_inputs(Random.Xoshiro(seed), 7, 200; usemmap=true)
+X2 = Models.draw_inputs(Random.Xoshiro(seed), 7, 200; usemmap=false)
+@test all(X1 .== X2)

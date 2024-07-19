@@ -78,35 +78,33 @@ function draw_model(
 
     return Model{T}(conditions, local_models; x_min=x_min, x_max=x_max)
 end
-
-function draw_inputs(
-    dims::Integer,
-    n::Int=Parameters.n(dims);
-    x_min=X_MIN,
-    x_max=X_MAX,
-)
-    return draw_inputs(Random.default_rng(), dims, n; x_min=x_min, x_max=x_max)
-end
 draw_model(dims::Integer, ::Type{T}=Float32; kwargs...) where {T<:Number} =
     draw_model(Random.default_rng(), dims, T; kwargs...)
 
 function draw_inputs(
     rng::AbstractRNG,
     dims::Integer,
-    n::Int=Parameters.n(dims);
-    x_min=X_MIN,
-    x_max=X_MAX,
+    n::Int=Parameters.n(dims),
+    ::Type{T}=Float32;
+    x_min=xmin(T),
+    x_max=xmax(T),
     usemmap=false,
-)
-    if usemmap
+) where {T<:Number}
+    X = if usemmap
         (path_X, io_X) = mktemp()
-        X = mmap(io_X, Array{Float64,2}, (n, dims))
-        rand!(rng, Uniform(x_min, x_max), X)
-        return X
+        mmap(io_X, Matrix{T}, (n, dims))
     else
-        return rand(rng, Uniform(x_min, x_max), n, dims)
+        Matrix{T}(undef, (n, dims))
     end
+    rand!(rng, Uniform{T}(x_min, x_max), X)
+    return X
 end
+draw_inputs(
+    dims::Integer,
+    n::Int=Parameters.n(dims),
+    ::Type{T}=Float32;
+    kwargs...,
+) where {T<:Number} = draw_inputs(Random.default_rng(), dims, n, T; kwargs...)
 
 function match(
     model::Model{T},
@@ -181,34 +179,36 @@ function AbstractModels.output(
     models = model.local_models
     K = length(models)
 
-    if usemmap
-        # Note that this duplicates code somewhat from `mixing` (see below).
+    # Note that we reuse these for each data point.
+    outs = Vector{T}(undef, K)
+    mixs = Vector{T}(undef, K)
+
+    y = if usemmap
         (path_y, io_y) = mktemp(tempdir())
-        y = mmap(io_y, Vector{Float64}, N)
-        outs = Vector{Float64}(undef, K)
-        mixs = Vector{Float64}(undef, K)
-        for n in 1:N
-            for k in 1:K
-                outs[k] = AbstractModels.output(rng, models[k], X[n])
-                mixs[k] = models[k].coef_mix * matching_matrix[n, k]
-            end
-            # Mixing coefficients are allowed to be `Inf` but these cases need
-            # to be handled properly. If at least one of the mixing coefficients
-            # is `Inf`, we set all non-`Inf` mixing coefficients to 0.0 and all
-            # `Inf`s to 1.0. This yields equal mixing between the rules with
-            # `Inf`s.
-            if any(isinf.(mixs))
-                mixs[(!).(isinf.(mixs))] .= 0.0
-                mixs[isinf.(mixs)] .= 1.0
-            end
-            y[n] = sum(outs .* (mixs ./ sum(mixs)))
-        end
-        return y
+        mmap(io_y, Vector{T}, N)
     else
-        outs =
-            hcat(map(model -> AbstractModels.output(rng, model, X), models)...)
-        return mix(models, outs, matching_matrix)
+        Vector{T}(undef, N)
     end
+
+    # Note that this duplicates code somewhat from `mixing` (see below).
+    # TODO Resolve duplication with `mixing`
+    for n in 1:N
+        for k in 1:K
+            outs[k] = AbstractModels.output(rng, models[k], X[n])
+            mixs[k] = models[k].coef_mix * matching_matrix[n, k]
+        end
+        # Mixing coefficients are allowed to be `Inf` but these cases need
+        # to be handled properly. If at least one of the mixing coefficients
+        # is `Inf`, we set all non-`Inf` mixing coefficients to 0.0 and all
+        # `Inf`s to 1.0. This yields equal mixing between the rules with
+        # `Inf`s.
+        if any(isinf.(mixs))
+            mixs[(!).(isinf.(mixs))] .= 0.0
+            mixs[isinf.(mixs)] .= 1.0
+        end
+        y[n] = sum(outs .* (mixs ./ sum(mixs)))
+    end
+    return y
 end
 
 """

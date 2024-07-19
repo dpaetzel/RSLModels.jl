@@ -106,16 +106,18 @@ function AbstractModels.output(
     usemmap=false,
 ) where {T<:Number}
     N = size(X, 1)
-    if usemmap
+    y = if usemmap
         (path_y, io_y) = mktemp(tempdir())
-        y = mmap(io_y, Vector{T}, N)
-        for i in 1:N
-            y[i] = AbstractModels.output(rng, model)
-        end
-        return y
+        mmap(io_y, Vector{T}, N)
     else
-        return [AbstractModels.output(rng, model) for _ in 1:N]
+        Vector{T}(undef, N)
     end
+    for i in 1:N
+        # No need to provide `X[i, :]` here since `ConstantModel`s ignore it
+        # anyway.
+        y[i] = AbstractModels.output(rng, model, nothing)
+    end
+    return y
 end
 AbstractModels.output(
     rng::AbstractRNG,
