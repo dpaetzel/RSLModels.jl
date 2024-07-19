@@ -13,20 +13,21 @@ using ..Parameters
 export Model, dimensions, draw_data, draw_model, match
 export output, output_mean, output_variance
 
-const X_MIN::Float64 = Intervals.X_MIN
-const X_MAX::Float64 = Intervals.X_MAX
+# Bind these to shorter names for convenience.
+const xmin = Intervals.xmin
+const xmax = Intervals.xmax
 
-@auto_hash_equals struct Model
+@auto_hash_equals struct Model{T<:Number}
     conditions::AbstractVector
     local_models::AbstractVector
-    x_min::Float64
-    x_max::Float64
-    function Model(
+    x_min::T
+    x_max::T
+    function Model{T}(
         conditions::AbstractVector,
         local_models::AbstractVector;
-        x_min=X_MIN,
-        x_max=X_MAX,
-    )
+        x_min=xmin(T),
+        x_max=xmax(T),
+    ) where {T<:Number}
         dims = Intervals.dimensions(conditions[1])
         if length(conditions) != length(local_models)
             error(
@@ -44,46 +45,23 @@ function Intervals.dimensions(model::Model)
 end
 
 function draw_model(
-    dims::Integer;
-    # Note that these are the same default values as the ones given for
-    # `Intervals.draw_intervals`.
-    spread_min=0.0,
-    spread_max=Inf,
-    params_spread::NamedTuple{(:a, :b),Tuple{Float64,Float64}}=(a=1.0, b=1.0),
-    rate_coverage_min::Float64=0.8,
-    remove_final_fully_overlapped::Bool=true,
-    x_min=X_MIN,
-    x_max=X_MAX,
-)
-    return draw_model(
-        Random.default_rng(),
-        dims;
-        spread_min=spread_min,
-        spread_max=spread_max,
-        params_spread=params_spread,
-        rate_coverage_min=rate_coverage_min,
-        remove_final_fully_overlapped=remove_final_fully_overlapped,
-        x_min=x_min,
-        x_max=x_max,
-    )
-end
-
-function draw_model(
     rng::AbstractRNG,
-    dims::Integer;
+    dims::Integer,
+    ::Type{T}=Float32;
     # Note that these are the same default values as the ones given for
     # `Intervals.draw_intervals`.
-    spread_min=0.0,
-    spread_max=Inf,
-    params_spread::NamedTuple{(:a, :b),Tuple{Float64,Float64}}=(a=1.0, b=1.0),
-    rate_coverage_min::Float64=0.8,
+    spread_min::T=zero(T),
+    spread_max::T=T(Inf32),
+    params_spread::NamedTuple{(:a, :b),Tuple{T,T}}=(a=one(T), b=one(T)),
+    rate_coverage_min::T=T(0.8f0),
     remove_final_fully_overlapped::Bool=true,
-    x_min=X_MIN,
-    x_max=X_MAX,
-)
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
+) where {T<:Number}
     rate_coverage, conditions = draw_intervals(
         rng,
-        dims;
+        dims,
+        T;
         spread_min=spread_min,
         spread_max=spread_max,
         params_spread=params_spread,
@@ -92,13 +70,13 @@ function draw_model(
         x_min=x_min,
         x_max=x_max,
     )
-    local_models = [draw_constantmodel(rng) for _ in 1:length(conditions)]
+    local_models = [draw_constantmodel(rng, T) for _ in 1:length(conditions)]
 
     # Append the default rule. `push!` is faster than other things I tried.
     push!(conditions, maxgeneral(dims; x_min=x_min, x_max=x_max))
-    push!(local_models, draw_constantmodel(rng; isdefault=true))
+    push!(local_models, draw_constantmodel(rng, T; isdefault=true))
 
-    return Model(conditions, local_models; x_min=x_min, x_max=x_max)
+    return Model{T}(conditions, local_models; x_min=x_min, x_max=x_max)
 end
 
 function draw_inputs(
@@ -109,6 +87,8 @@ function draw_inputs(
 )
     return draw_inputs(Random.default_rng(), dims, n; x_min=x_min, x_max=x_max)
 end
+draw_model(dims::Integer, ::Type{T}=Float32; kwargs...) where {T<:Number} =
+    draw_model(Random.default_rng(), dims, T; kwargs...)
 
 function draw_inputs(
     rng::AbstractRNG,
@@ -128,7 +108,11 @@ function draw_inputs(
     end
 end
 
-function match(model::Model, X::AbstractMatrix; usemmap=false)
+function match(
+    model::Model{T},
+    X::AbstractMatrix{T};
+    usemmap=false,
+) where {T<:Number}
     return elemof(X, model.conditions; usemmap=usemmap)
 end
 
@@ -166,17 +150,17 @@ Given inputs `X`, sample for each the respective output distribution.
 
 - `rng::AbstractRNG`: RNG to use for sampling.
 - `model::Model`: Model for generating outputs.
-- `X::AbstractMatrix{Float64}`: Inputs to generate output for.
+- `X::AbstractMatrix{T}`: Inputs to generate output for.
 - `matching_matrix::AbstractMatrix{Bool}=match(model, X)`: Precomputed matching
   matrix.
 - `usemmap::Bool=false`: Whether to memory-map large arrays.
 """
 function AbstractModels.output(
-    model::Model,
-    X::AbstractMatrix{Float64};
+    model::Model{T},
+    X::AbstractMatrix{T};
     matching_matrix::AbstractMatrix{Bool}=match(model, X),
     usemmap=false,
-)
+) where {T<:Number}
     return AbstractModels.output(
         Random.default_rng(),
         model,
@@ -188,11 +172,11 @@ end
 
 function AbstractModels.output(
     rng::AbstractRNG,
-    model::Model,
-    X::AbstractMatrix{Float64};
+    model::Model{T},
+    X::AbstractMatrix{T};
     matching_matrix::AbstractMatrix{Bool}=match(model, X),
     usemmap=false,
-)
+) where {T<:Number}
     N = size(X, 1)
     models = model.local_models
     K = length(models)
@@ -233,10 +217,10 @@ end
 Given inputs `X`, return the output distribution for each.
 """
 function AbstractModels.output_dist(
-    model::Model,
-    X::AbstractMatrix{Float64};
+    model::Model{T},
+    X::AbstractMatrix{T};
     matching_matrix::AbstractMatrix{Bool}=match(model, X),
-)
+) where {T<:Number}
     means = output_mean(model, X; matching_matrix=matching_matrix)
     vars = output_variance(model, X; matching_matrix=matching_matrix)
 
@@ -249,10 +233,10 @@ end
 Given inputs `X`, return the output distribution's mean for each.
 """
 function AbstractModels.output_mean(
-    model::Model,
-    X::AbstractMatrix{Float64};
+    model::Model{T},
+    X::AbstractMatrix{T};
     matching_matrix::AbstractMatrix{Bool}=match(model, X),
-)
+) where {T<:Number}
     check_matching_matrix(matching_matrix; X=X)
 
     outs = AbstractModels.output_mean(model.local_models, X)
@@ -265,10 +249,10 @@ end
 Given inputs `X`, return the output distribution's variance for each.
 """
 function AbstractModels.output_variance(
-    model::Model,
-    X::AbstractMatrix{Float64};
+    model::Model{T},
+    X::AbstractMatrix{T};
     matching_matrix::AbstractMatrix{Bool}=match(model, X),
-)
+) where {T<:Number}
     check_matching_matrix(matching_matrix; X=X)
 
     vars = [m.dist_out.σ for m in model.local_models]
@@ -285,10 +269,11 @@ Compute a mixing weight for each local model for each data point.
 - `nocheck::Bool=true`: Whether to check the matching matrix.
 """
 function mixing(
-    models::AbstractVector{ConstantModel},
+    models::AbstractVector{ConstantModel{T}},
     matching_matrix::AbstractMatrix{Bool};
     nocheck::Bool=true,
-)
+) where {T<:Number}
+    # TODO Resolve duplication with `output`
     if !nocheck
         check_matching_matrix(matching_matrix)
     end
@@ -314,10 +299,11 @@ end
 Mix the given outputs of the given models based on the given matching matrix.
 """
 function mix(
-    models::AbstractVector{ConstantModel},
-    outputs::AbstractMatrix{Float64},
+    models::AbstractVector{ConstantModel{T}},
+    outputs::AbstractMatrix{T},
     matching_matrix::AbstractMatrix{Bool},
-)
+) where {T<:Number}
+    # TODO Resolve duplication with `output`
 
     # The first dimension of the matching matrix (and therefore of the
     # data structure that this results in) is the dimension of the number of
@@ -334,8 +320,8 @@ You can provide an input matrix `X` to get slightly better error messages.
 """
 function check_matching_matrix(
     matching_matrix::AbstractMatrix{Bool};
-    X::AbstractMatrix{Float64}=nothing,
-)
+    X::AbstractMatrix{T}=nothing,
+) where {T<:Number}
     # Check whether any row is all zeroes.
     unmatched = vec(sum(matching_matrix; dims=2) .== 0)
     if any(unmatched)

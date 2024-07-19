@@ -13,17 +13,18 @@ using ..Models
 
 export Task, dimensions, generate, generate_data, write_npz
 
-const X_MIN::Float64 = Models.X_MIN
-const X_MAX::Float64 = Models.X_MAX
+# Bind these to shorter names for convenience.
+const xmin = Intervals.xmin
+const xmax = Intervals.xmax
 
 """
 - `git_commit`: Git commit hash of the current directory when `generate` was called.
 - `hash_inputs`: Hash of all the inputs to `generate`.
 - `hash`: Hash of `hash_inputs` and `git_commit`.
 """
-@auto_hash_equals struct Task
+@auto_hash_equals struct Task{T<:Number}
     seed::Integer
-    model::Model
+    model::Model{T}
     n_train::Integer
     n_test::Integer
     git_commit::AbstractString
@@ -38,52 +39,23 @@ end
 
 function generate(
     dims::Integer,
-    n_train::Integer;
+    n_train::Integer,
+    ::Type{T}=Float32;
     n_test=10 * n_train,
     seed::Union{Nothing,Integer}=nothing,
-    # Note that these are the same default values as the ones given for
-    # `Intervals.draw_intervals`.
-    spread_min=0.0,
-    spread_max=Inf,
-    params_spread::NamedTuple{(:a, :b),Tuple{Float64,Float64}}=(a=1.0, b=1.0),
-    rate_coverage_min::Float64=0.8,
-    remove_final_fully_overlapped::Bool=true,
-    x_min=X_MIN,
-    x_max=X_MAX,
-)
+    kwargs...,
+) where {T<:Number}
     if seed == nothing
         seed = rand(UInt)
     end
     rng = Random.Xoshiro(seed)
 
-    model = draw_model(
-        rng,
-        dims;
-        spread_min=spread_min,
-        spread_max=spread_max,
-        params_spread=params_spread,
-        rate_coverage_min=rate_coverage_min,
-        remove_final_fully_overlapped=remove_final_fully_overlapped,
-        x_min=x_min,
-        x_max=x_max,
-    )
+    model = draw_model(rng, dims, T; kwargs...)
     git_commit = LibGit2.head(".")
     git_dirty = LibGit2.isdirty(GitRepo("."))
-    hash_inputs = hash((
-        dims,
-        n_train,
-        n_test,
-        seed,
-        spread_min,
-        spread_max,
-        params_spread,
-        rate_coverage_min,
-        remove_final_fully_overlapped,
-        x_min,
-        x_max,
-    ))
+    hash_inputs = hash((; dims, n_train, T, n_test, seed, kwargs...))
 
-    return Task(
+    return Task{T}(
         seed,
         model,
         n_train,

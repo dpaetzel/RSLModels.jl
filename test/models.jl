@@ -4,9 +4,10 @@ using Random
 dim = 3
 model = draw_model(dim)
 
+T = Float32
 N = 100
 K = length(model.conditions)
-X = rand(N, dim)
+X = rand(T, N, dim)
 
 @test size(output(model, X)) == (N,)
 @test size(output_mean(model, X)) == (N,)

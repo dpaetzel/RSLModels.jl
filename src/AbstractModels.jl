@@ -10,8 +10,7 @@ Requires (an) input(s), if the model's output distribution depends on an input
 """
 Return an output of the given model.
 
-If the model is probabilistic, draw a random output from the output
-distribution.
+If the model is probabilistic, draw an output from the output distribution.
 
 $inputs_required
 """

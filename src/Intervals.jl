@@ -123,10 +123,10 @@ function elemof(
 end
 
 function elemof(
-    X::AbstractMatrix{Float64},
-    intervals::AbstractVector{Interval};
+    X::AbstractMatrix{T},
+    intervals::AbstractVector{Interval{T}};
     usemmap=false,
-)
+) where {T<:Number}
     N = size(X, 1)
     K = length(intervals)
 
@@ -152,9 +152,11 @@ In-place version of `elemof`, useful if the output has to be pre-allocated.
 """
 function elemof!(
     out::AbstractVector{Bool},
-    X::AbstractMatrix{Float64},
-    interval::Interval,
-)
+    # Note that we enforce the same types here. Probably not the nicest thing
+    # but in some sense a safe thing.
+    X::AbstractMatrix{T},
+    interval::Interval{T},
+) where {T<:Number}
     N = size(X, 1)
     for n in 1:N
         out[n] = elemof(view(X, n, :), interval)
@@ -396,54 +398,18 @@ If no `rng` is provided, use the `Random.default_rng()`.
 function draw_intervals end
 
 function draw_intervals(
-    dims::Int;
-    spread_min::Float64=0.0,
-    spread_max::Float64=Inf,
-    params_spread::NamedTuple{(:a, :b),Tuple{Float64,Float64}}=(a=1.0, b=1.0),
-    rate_coverage_min::Float64=0.8,
-    n_samples::Int=n(dims),
-    remove_final_fully_overlapped::Bool=true,
-    x_min=xmin(Float64),
-    x_max=xmax(Float64),
-    usemmap::Bool=false,
-    n_intervals_max::Int=1000,
-    verbosity::Int=0,
-)
-    return draw_intervals(
-        Random.default_rng(),
-        dims;
-        spread_min=spread_min,
-        spread_max=spread_max,
-        params_spread=params_spread,
-        rate_coverage_min=rate_coverage_min,
-        n_samples=n_samples,
-        remove_final_fully_overlapped=remove_final_fully_overlapped,
-        x_min=x_min,
-        x_max=x_max,
-        usemmap=usemmap,
-        n_intervals_max=n_intervals_max,
-        verbosity=verbosity,
-    )
-end
-
-function draw_intervals(
     rng::AbstractRNG,
-    dims::Int;
-    spread_min::Float64=0.0,
-    spread_max::Float64=Inf,
-    params_spread::NamedTuple{(:a, :b),Tuple{Float64,Float64}}=(a=1.0, b=1.0),
-    rate_coverage_min::Float64=0.8,
+    dims::Int,
+    ::Type{T}=Float32;
     n_samples::Int=n(dims),
-    remove_final_fully_overlapped::Bool=true,
-    x_min=xmin(Float64),
-    x_max=xmax(Float64),
     usemmap::Bool=false,
-    n_intervals_max::Int=1000,
-    verbosity::Int=0,
-)
-    X::Matrix{Float64} = if usemmap
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
+    kwargs...,
+) where {T<:Number}
+    X::Matrix{T} = if usemmap
         (path_X, io_X) = mktemp(tempdir())
-        X = mmap(io_X, Matrix{Float64}, (n_samples, dims))
+        X = mmap(io_X, Matrix{T}, (n_samples, dims))
         # Note that we use in-place `rand!` here not only for performance
         # reasons but also because this means that the RNG is in the same state
         # after initializing `X` independent of whether we memory-map or not.
@@ -453,23 +419,11 @@ function draw_intervals(
         # difficulties
         X
     else
-        X = rand(rng, n_samples, dims) .* (x_max - x_min)
+        X = rand(rng, T, n_samples, dims) .* (x_max - x_min)
         X
     end
 
-    out = draw_intervals(
-        rng,
-        X;
-        spread_min=spread_min,
-        spread_max=spread_max,
-        params_spread=params_spread,
-        rate_coverage_min=rate_coverage_min,
-        remove_final_fully_overlapped=remove_final_fully_overlapped,
-        x_min=x_min,
-        x_max=x_max,
-        n_intervals_max=n_intervals_max,
-        verbosity=verbosity,
-    )
+    out = draw_intervals(rng, X; (; x_min, x_max)..., kwargs...)
 
     # Not 100% sure whether this reassignment is necessary.
     # X = [0.0 0.0]
@@ -481,6 +435,8 @@ function draw_intervals(
 
     return out
 end
+draw_intervals(dims::Int, ::Type{T}=Float32; kwargs...) where {T<:Number} =
+    draw_intervals(Random.default_rng(), dims, T; kwargs...)
 
 """
     draw_intervals([rng,] X; <keyword arguments>)
@@ -491,49 +447,22 @@ instead of generating a sample from some space like the `dims` form of
 `draw_intervals` does.
 """
 function draw_intervals(
-    X::Matrix{Float64};
-    spread_min::Float64=0.0,
-    spread_max::Float64=Inf,
-    params_spread::NamedTuple{(:a, :b),Tuple{Float64,Float64}}=(a=1.0, b=1.0),
-    rate_coverage_min::Float64=0.8,
-    remove_final_fully_overlapped::Bool=true,
-    x_min=xmin(Float64),
-    x_max=xmax(Float64),
-    n_intervals_max::Int=1000,
-    verbosity::Int=0,
-)
-    return draw_intervals(
-        Random.default_rng(),
-        X;
-        spread_min=spread_min,
-        spread_max=spread_max,
-        params_spread=params_spread,
-        rate_coverage_min=rate_coverage_min,
-        remove_final_fully_overlapped=remove_final_fully_overlapped,
-        x_min=x_min,
-        x_max=x_max,
-        n_intervals_max=n_intervals_max,
-        verbosity=verbosity,
-    )
-end
-
-function draw_intervals(
     rng::AbstractRNG,
-    X::Matrix{Float64};
-    spread_min::Float64=0.0,
-    spread_max::Float64=Inf,
-    params_spread::NamedTuple{(:a, :b),Tuple{Float64,Float64}}=(a=1.0, b=1.0),
-    rate_coverage_min::Float64=0.8,
+    X::AbstractMatrix{T};
+    x_min=xmin(T),
+    x_max=xmax(T),
+    spread_min::T=zero(T),
+    spread_max::T=T(Inf32),
+    params_spread::NamedTuple{(:a, :b),Tuple{T,T}}=(a=one(T), b=one(T)),
+    rate_coverage_min::T=T(0.8f0),
     remove_final_fully_overlapped::Bool=true,
-    x_min=xmin(Float64),
-    x_max=xmax(Float64),
     n_intervals_max::Int=1000,
     verbosity::Int=0,
-)
+) where {T<:Number}
     n_samples, DX = size(X)
     M = Matrix{Bool}(undef, n_samples, n_intervals_max)
     matched = fill(false, n_samples)
-    intervals::Vector{Interval} = Interval[]
+    intervals::Vector{Interval{T}} = Interval{T}[]
 
     rate_coverage = 0.0
 
@@ -607,10 +536,10 @@ Remove intervals that only match data points from `X` that the remaining
 intervals match as well.
 """
 function remove_fully_overlapped(
-    intervals::AbstractVector{Interval},
-    X::AbstractMatrix{Float64};
+    intervals::AbstractVector{Interval{T}},
+    X::AbstractMatrix{T};
     matching_matrix::Union{Missing,AbstractMatrix{Bool}}=missing,
-)
+) where {T<:Number}
     if ismissing(matching_matrix)
         matching_matrix = elemof(X, intervals)
     end
@@ -650,13 +579,14 @@ factor` of input space volume.
 """
 function spread_ideal_cubes(
     dims::Integer,
-    n_intervals;
-    factor=1.0,
-    x_min=xmin(Float64),
-    x_max=xmax(Float64),
-)
+    n_intervals,
+    ::Type{T}=Float32;
+    factor::T=T(1.0),
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
+) where {T<:Number}
     volume_avg = factor * (x_max - x_min)^dims / n_intervals
-    return volume_avg^(1.0 / dims) / 2.0
+    return volume_avg^(one(T) / dims) / (2 * one(T))
 end
 
 # TODO Consider to factor in the number of training data points here
@@ -667,10 +597,11 @@ volume as `factor` of `1/n_intervals` of input space volume.
 function volume_min_factor(
     dims::Integer,
     n_intervals,
-    factor=0.1;
-    x_min=xmin(Float64),
-    x_max=xmax(Float64),
-)
+    ::Type{T}=Float32,
+    factor=T(0.1);
+    x_min=xmin(T),
+    x_max=xmax(T),
+) where {T<:Number}
     volume_input_space = (x_max - x_min)^dims
     return factor * volume_input_space / n_intervals
 end
@@ -741,18 +672,18 @@ Uses the default RNG to mutate the lower and upper bounds of the given interval
 at random (see code).
 """
 function mutate(
-    interval::Interval;
-    factor=0.1,
-    x_min=xmin(Float64),
-    x_max=xmax(Float64),
-)
+    interval::Interval{T};
+    factor::T=T(0.1),
+    x_min=xmin(T),
+    x_max=xmax(T),
+) where {T<:Number}
     lbound, ubound = interval.lbound, interval.ubound
     lbound_new =
         lbound .+
-        (rand(size(lbound, 1)) .* factor .- factor) .* (x_max - x_min)
+        (rand(T, size(lbound, 1)) .* factor .- factor) .* (x_max - x_min)
     ubound_new =
         ubound .+
-        (rand(size(ubound, 1)) .* factor .- factor) .* (x_max - x_min)
+        (rand(T, size(ubound, 1)) .* factor .- factor) .* (x_max - x_min)
     lbound_new = min.(lbound_new, ubound_new)
     ubound_new = max.(lbound_new, ubound_new)
     lbound_new = clamp.(lbound_new, x_min, x_max)
@@ -770,12 +701,12 @@ Uses the default RNG to mutate the lower and upper bounds of `n` (randomly
 drawn) of the given intervals at random (see code).
 """
 function mutate(
-    intervals::AbstractVector{Interval},
+    intervals::AbstractVector{Interval{T}},
     n::Integer;
-    factor=0.1,
-    x_min=xmin(Float64),
-    x_max=xmax(Float64),
-)
+    factor::T=T(0.1),
+    x_min=xmin(T),
+    x_max=xmax(T),
+) where {T<:Number}
     intervals_changed = deepcopy(intervals)
     idx = sample(1:size(intervals_changed, 1), n; replace=false)
     intervals_changed[idx] .= mutate.(intervals_changed[idx]; factor=factor)
@@ -787,12 +718,12 @@ Mutate the lower and upper bounds of the intervals at the given indices at
 random (see code).
 """
 function mutate(
-    intervals::AbstractVector{Interval},
+    intervals::AbstractVector{Interval{T}},
     indices::AbstractVector;
-    factor=0.1,
-    x_min=xmin(Float64),
-    x_max=xmax(Float64),
-)
+    factor::T=T(0.1),
+    x_min=xmin(T),
+    x_max=xmax(T),
+) where {T<:Number}
     intervals_changed = deepcopy(intervals)
     idx = indices
     intervals_changed[idx] .= mutate.(intervals_changed[idx]; factor=factor)
