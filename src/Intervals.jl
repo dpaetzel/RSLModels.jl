@@ -67,7 +67,7 @@ function Interval(
     return Interval{T}(lbound, ubound; lopen=lopen, uopen=uopen)
 end
 
-function Base.clamp(x::Interval, lo::Float64, hi::Float64)
+function Base.clamp(x::Interval{T}, lo::T, hi::T) where {T<:Number}
     return Interval(
         Base.clamp.(x.lbound, lo, hi),
         Base.clamp.(x.ubound, lo, hi),
@@ -372,7 +372,7 @@ function draw_interval(
 end
 
 """
-    draw_intervals([rng,] dims; <keyword arguments>)
+    draw_intervals([rng,] dims, T=Float32; <keyword arguments>)
 
 Generate random intervals for `dims` dimensions. Stop adding intervals as soon
 as a rate of `rate_coverage_min` of a uniformly distributed sample from the
@@ -384,16 +384,16 @@ If no `rng` is provided, use the `Random.default_rng()`.
 # Arguments
 - `rng::AbstractRNG`:
 - `dims::Int`:
-- `spread_min::Float64`:
-- `spread_max::Float64`:
-- `params_spread::Tuple{Float64, Float64}`: a and b parameters for the beta
+- `spread_min::T`:
+- `spread_max::T`:
+- `params_spread::Tuple{T, T}`: a and b parameters for the beta
   distribution.
-- `rate_coverage_min::Float64`: [0, 1].
+- `rate_coverage_min::T`: [0, 1].
 - `n_samples`: Only if `X` is not given. Size of the uniformly distributed
   sample from the input space to generate.
 - `remove_final_fully_overlapped`:
-- `x_min::Float64`:
-- `x_max::Float64`:
+- `x_min::T`:
+- `x_max::T`:
 """
 function draw_intervals end
 

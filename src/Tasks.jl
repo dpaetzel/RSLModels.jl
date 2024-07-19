@@ -97,13 +97,13 @@ end
 
 function write_npz(
     fname_prefix::String,
-    task::Task,
-    X::AbstractArray{Float64},
-    y::AbstractArray{Float64},
-    X_test::AbstractArray{Float64},
-    y_test::AbstractArray{Float64},
+    task::Task{T},
+    X::AbstractArray{T},
+    y::AbstractArray{T},
+    X_test::AbstractArray{T},
+    y_test::AbstractArray{T},
     match_X::AbstractArray{Bool},
-)
+) where {T<:Number}
     return npzwrite(
         "$(fname_prefix).data.npz",
         Dict(

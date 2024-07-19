@@ -128,9 +128,9 @@ end
 
 # TODO Default number of bins is probably suboptimal
 function histmode(
-    matrix::AbstractMatrix{Float64};
+    matrix::AbstractMatrix{T};
     nbins=Int(ceil(size(matrix, 1)^(1 / 3))),
-)
+) where {T<:Number}
     @debug "Using $nbins bins per dimension."
 
     # TODO Consider whether Matrix/Tuple data transformations can be done better
