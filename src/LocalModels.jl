@@ -5,9 +5,10 @@ using Distributions
 using LinearAlgebra
 using Mmap
 using Random
+using Reexport
 using StatsBase
 
-using ..AbstractModels
+@reexport using ..AbstractModels
 
 export ConstantModel, draw_constantmodel
 
@@ -89,36 +90,12 @@ draw_constantmodel(
     draw_constantmodel(Random.default_rng(), T; isdefault=isdefault)
 
 """
-    output([rng::AbstractRNG], model::ConstantModel[, x])
+    output([rng::AbstractRNG], model::ConstantModel, X; usemmap=false)
+    output([rng::AbstractRNG], model::ConstantModel, x; usemmap=false)
 
 Since constant models' outputs are independent of inputs `x`, providing an input
-`X` is optional (providing it doesn't do anything and is only allowed to allow
+`X` is optional (providing `X` doesn't do anything and is only allowed to allow
 for a unified interface).
-"""
-function AbstractModels.output(
-    rng::AbstractRNG,
-    model::ConstantModel{T},
-    x::T,
-) where {T<:Number}
-    # Note that outputs of constant models do not depend on inputs.
-    return rand(rng, model.dist_out)
-end
-function AbstractModels.output(
-    rng::AbstractRNG,
-    model::ConstantModel{T},
-) where {T<:Number}
-    # Note that outputs of constant models do not depend on inputs.
-    return rand(rng, model.dist_out)
-end
-AbstractModels.output(model::ConstantModel{T}) where {T<:Number} =
-    AbstractModels.output(Random.default_rng(), model)
-AbstractModels.output(model::ConstantModel{T}, X::T) where {T<:Number} =
-    AbstractModels.output(Random.default_rng(), model)
-
-"""
-    output([rng::AbstractRNG], model::ConstantModel, X; usemmap=false)
-
-Given inputs `X`, sample for each the respective output distribution.
 
 $str_independent
 """
@@ -141,18 +118,21 @@ function AbstractModels.output(
     end
 end
 AbstractModels.output(
+    rng::AbstractRNG,
     model::ConstantModel{T},
-    X::AbstractMatrix{T};
-    usemmap=false,
-) where {T<:Number} =
-    AbstractModels.output(Random.default_rng(), model, X; usemmap=usemmap)
+    ::Any,
+) where {T<:Number} = rand(rng, model.dist_out)
+AbstractModels.output(model::ConstantModel{T}, x::Any) where {T<:Number} =
+    AbstractModels.output(Random.default_rng(), model, x)
 
 # TODO Implement usemmap for output_mean?
 # TODO Implement usemmap for output_variance?
 """
     output_mean(model::ConstantModel{T}, X::AbstractMatrix{T})
+    output_mean(model::ConstantModel{T}, x)
 
-Given inputs `X`, return the output distribution's mean for each.
+Given inputs `X` (or a single input `x`), return the model's output distribution
+mean for each input.
 
 $str_independent
 """
@@ -160,29 +140,39 @@ function AbstractModels.output_mean(
     model::ConstantModel{T},
     X::AbstractMatrix{T},
 ) where {T<:Number}
+    N = size(X, 1)
     mean_out = mean(model.dist_out)
-    return repeat([mean_out], size(X, 1))
+    return repeat([mean_out], N)
 end
+AbstractModels.output_mean(model::ConstantModel{T}, ::Any) where {T<:Number} =
+    mean(model.dist_out)
 
 """
     output_mean(models::AbstractVector{ConstantModel{T}}, X::AbstractMatrix{T})
+    output_mean(models::AbstractVector{ConstantModel{T}}, x)
 
-Given inputs `X`, return for each model its the output distribution mean for
-each input.
+Given inputs `X` (or a single input `x`), return for each model its the output
+distribution mean for each input. Columns iterate over models, rows iterate over
+observations in `X`.
 
 $str_independent
 """
-function AbstractModels.output_mean(
+AbstractModels.output_mean(
     models::AbstractVector{ConstantModel{T}},
     X::AbstractMatrix{T},
-) where {T<:Number}
-    return hcat(map(model -> AbstractModels.output_mean(model, X), models)...)
-end
+) where {T<:Number} =
+    hcat(map(model -> AbstractModels.output_mean(model, X), models)...)
+AbstractModels.output_mean(
+    models::AbstractVector{ConstantModel{T}},
+    ::Any,
+) where {T<:Number} = AbstractModels.output_mean(models, [one(T) one(T);])
 
 """
     output_variance(model::ConstantModel{T}, X::AbstractMatrix{T})
+    output_variance(model::ConstantModel{T}, x::AbstractVector{T})
 
-Given inputs `X`, return the output distribution's variance for each.
+Given inputs `X` (or a single input `x`), return the output distribution's
+variance for each.
 
 $str_independent
 """
@@ -190,7 +180,7 @@ function AbstractModels.output_variance(
     model::ConstantModel{T},
     X::AbstractMatrix{T},
 ) where {T<:Number}
-    return repeat([model.dist_out.σ], size(X, 1))
+    return repeat([var(model.dist_out)], size(X, 1))
 end
 
 end
