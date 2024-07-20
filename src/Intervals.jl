@@ -203,8 +203,13 @@ end
 """
 The maximally general interval for the given dimensions.
 """
-function maxgeneral(dims::Integer; x_min=X_MIN, x_max=X_MAX)
-    return Interval(repeat([x_min], dims), repeat([x_max], dims))
+function maxgeneral(
+    dims::Integer,
+    ::Type{T}=Float32;
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
+) where {T<:Number}
+    return Interval{T}(repeat([x_min], dims), repeat([x_max], dims))
 end
 
 """

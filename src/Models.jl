@@ -73,7 +73,7 @@ function draw_model(
     local_models = [draw_constantmodel(rng, T) for _ in 1:length(conditions)]
 
     # Append the default rule. `push!` is faster than other things I tried.
-    push!(conditions, maxgeneral(dims; x_min=x_min, x_max=x_max))
+    push!(conditions, maxgeneral(dims, T; (; x_min, x_max)...))
     push!(local_models, draw_constantmodel(rng, T; isdefault=true))
 
     return Model{T}(conditions, local_models; x_min=x_min, x_max=x_max)
