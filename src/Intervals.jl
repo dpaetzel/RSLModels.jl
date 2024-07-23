@@ -573,24 +573,22 @@ function remove_fully_overlapped(
     return intervals[parentindices(view_intervals)...]
 end
 
-# TODO Rename this to …unit and replace x_min/x_max with 0/1
 """
-Given a number of intervals and an input space dimensions, compute the spread
-that a cube would have with a volume of `1/n_intervals` of input space volume.
+    spread_ideal_cubes(dims, ncubes, T=Float32; factor=1.0)
 
-`factor` is a factor of the *volume* of what we call an ideal cube. I.e. we
-compute the spread that a cube would have with a volume of `1/n_intervals *
-factor` of input space volume.
+Compute the spread that a cube in `dims` dimensional space would have with a
+volume of `factor * (x_max - x_min)/ncubes`. At that, `factor` is a factor of
+the *volume* of what we call an ideal cube.
 """
 function spread_ideal_cubes(
     dims::Integer,
-    n_intervals,
+    ncubes::Integer,
     ::Type{T}=Float32;
     factor::T=T(1.0),
     x_min::T=xmin(T),
     x_max::T=xmax(T),
 ) where {T<:Number}
-    volume_avg = factor * (x_max - x_min)^dims / n_intervals
+    volume_avg = factor * (x_max - x_min)^dims / ncubes
     return volume_avg^(one(T) / dims) / (2 * one(T))
 end
 
