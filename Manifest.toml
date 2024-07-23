@@ -2,7 +2,7 @@
 
 julia_version = "1.10.4"
 manifest_format = "2.0"
-project_hash = "145119d919bc978330251c704016bf396f04f376"
+project_hash = "a4c559d89a1ade77464dd7fc891bc5faaccda497"
 
 [[deps.ARFFFiles]]
 deps = ["CategoricalArrays", "Dates", "Parsers", "Tables"]
@@ -1254,13 +1254,15 @@ version = "2024.2.0+0"
 
 [[deps.MLFlowClient]]
 deps = ["Dates", "FilePathsBase", "HTTP", "JSON", "ShowCases", "URIs", "UUIDs"]
-git-tree-sha1 = "9abb12b62debc27261c008daa13627255bf79967"
+git-tree-sha1 = "024319e69f417e3e66a5fdb65b20eb990a02214f"
+repo-rev = "add-set-tag"
+repo-url = "https://github.com/dpaetzel/MLFlowClient.jl"
 uuid = "64a0f543-368b-4a9a-827a-e71edb2a0b83"
 version = "0.5.1"
 
 [[deps.MLFlowUtils]]
-deps = ["Base64", "CSV", "DataFrames", "Dates", "LibGit2", "MLFlowClient", "NPZ", "SHA", "Serialization", "TOML"]
-git-tree-sha1 = "0751d5bd22c8928a149a4600d272af8338e71a0a"
+deps = ["Base64", "CSV", "DataFrames", "Dates", "LibGit2", "MLFlowClient", "NPZ", "Reexport", "SHA", "Serialization", "TOML"]
+git-tree-sha1 = "c910e5c468125b572c3efaa20065746ccf1ec54c"
 repo-rev = "main"
 repo-url = "https://github.com/dpaetzel/MLFlowUtils.jl"
 uuid = "89d7afda-f67c-49e5-a43c-f0b43a589cfe"
