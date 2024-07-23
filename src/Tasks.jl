@@ -1,5 +1,6 @@
 module Tasks
 
+using Accessors
 using AutoHashEquals
 using Base.Filesystem
 using LibGit2
@@ -37,11 +38,33 @@ function Intervals.dimensions(task::Task)
     return Models.dimensions(task.model)
 end
 
+"""
+    generate(dims, n_train, T; <keyword arguments>)
+
+Generate a task.
+
+# Arguments
+
+- `dims::Integer`:
+- `n_train::Integer`: Number of training data points to generate.
+- `::Type{T}=Float32`: Number type to use for the task.
+- `mode::Symbol=:iterative`: One of `:iterative` or `:independent` referring to
+  how rule conditions are drawn (iteratively until a coverage criterion is
+  fulfilled or independently until there are `K` conditions).
+- `n_test::Integer=10*n_train`: Number of test data points to generate.
+- `seed::Union{Nothing,Integer}=nothing`: RNG seed to use when generating the
+  task (or data from it).
+
+Any remaining keyword arguments are passed through to `draw_model` or
+`draw_model_independent` (which one depends on `mode`).
+"""
 function generate(
     dims::Integer,
     n_train::Integer,
     ::Type{T}=Float32;
-    n_test=10 * n_train,
+    # :iterative or :independent
+    mode::Symbol=:iterative,
+    n_test::Integer=10 * n_train,
     seed::Union{Nothing,Integer}=nothing,
     kwargs...,
 ) where {T<:Number}
@@ -50,10 +73,26 @@ function generate(
     end
     rng = Random.Xoshiro(seed)
 
-    model = draw_model(rng, dims, T; kwargs...)
+    model = if mode == :iterative
+        draw_model(rng, dims, T; kwargs...)
+    elseif mode == :independent
+        try
+            K = kwargs[:K]
+            kwargs = @delete kwargs[:K]
+            draw_model_independent(rng, dims, K, T; kwargs...)
+        catch
+            throw(
+                ArgumentError(
+                    "If you use `mode=:independent`, you have to supply " *
+                    "keyword argument `K`",
+                ),
+            )
+        end
+    end
+
     git_commit = LibGit2.head(".")
     git_dirty = LibGit2.isdirty(GitRepo("."))
-    hash_inputs = hash((; dims, n_train, T, n_test, seed, kwargs...))
+    hash_inputs = hash((; dims, n_train, T, mode, n_test, seed, kwargs...))
 
     return Task{T}(
         seed,

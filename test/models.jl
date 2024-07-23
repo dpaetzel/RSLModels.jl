@@ -40,8 +40,8 @@ X2 = Models.draw_inputs(Random.Xoshiro(seed), 7, 200; usemmap=false)
 
 @testset "Model output types" begin
     dims = 3
-    for T in [Float32, Float64]
-        model = draw_model(dims, T)
+    for T in [Float32, Float64],
+        model in [draw_model(dims, T), draw_model_independent(dims, 7, T)]
 
         n = 100
 
@@ -62,12 +62,13 @@ end
 @testset "Model output shapes" begin
     dims = 3
     T = Float32
-    model = draw_model(dims, T)
-    n = 100
-    X = rand(T, dim, n)
+    for model in [draw_model(dims, T), draw_model_independent(dims, 7, T)]
+        n = 100
+        X = rand(T, dim, n)
 
-    @test size(output(model, X)) == (n,)
-    @test size(output_dist(model, X)) == (n,)
-    @test size(output_mean(model, X)) == (n,)
-    @test size(output_variance(model, X)) == (n,)
+        @test size(output(model, X)) == (n,)
+        @test size(output_dist(model, X)) == (n,)
+        @test size(output_mean(model, X)) == (n,)
+        @test size(output_variance(model, X)) == (n,)
+    end
 end

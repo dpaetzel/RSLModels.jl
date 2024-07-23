@@ -10,7 +10,7 @@ using ..Intervals
 using ..LocalModels
 using ..Parameters
 
-export Model, dimensions, draw_data, draw_model, match
+export Model, dimensions, draw_data, draw_model, draw_model_independent, match
 export output, output_dist, output_mean, output_variance
 
 # Bind these to shorter names for convenience.
@@ -43,6 +43,49 @@ end
 function Intervals.dimensions(model::Model)
     return Intervals.dimensions(model.conditions[1])
 end
+
+function draw_model_independent(
+    rng::AbstractRNG,
+    dims::Integer,
+    K::Int,
+    ::Type{T}=Float32;
+    spread_min::T=zero(T),
+    spread_max::T=T(Inf32),
+    params_spread::NamedTuple{(:a, :b),Tuple{T,T}}=(a=one(T), b=one(T)),
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
+) where {T<:Number}
+    # Generate random points in input space that the intervals should cover.
+    xs = [rand(rng, T, dims) for _ in 1:K]
+
+    conditions =
+        draw_interval.(
+            rng,
+            xs;
+            (; spread_min, spread_max, params_spread, x_min, x_max)...,
+        )
+    local_models = [draw_constantmodel(rng, T) for _ in 1:K]
+
+    # Append the default rule.
+    #
+    # First, append a maximally general condition.
+    push!(conditions, maxgeneral(dims, T; (; x_min, x_max)...))
+    # Then, create a standard normal distribution default rule model
+    lomo_default = ConstantModel{T}(
+        Normal{T}(zero(T), T(0.2)),
+        nextfloat(zero(T));
+        isdefault=true,
+    )
+    push!(local_models, lomo_default)
+    return Model{T}(conditions, local_models)
+end
+draw_model_independent(
+    dims::Integer,
+    K::Int,
+    ::Type{T}=Float32;
+    kwargs...,
+) where {T<:Number} =
+    draw_model_independent(Random.default_rng(), dims, K, T; kwargs...)
 
 function draw_model(
     rng::AbstractRNG,
