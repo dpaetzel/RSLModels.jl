@@ -1,3 +1,4 @@
+using Accessors
 using Combinatorics
 using Distances
 using Distributions
@@ -113,7 +114,7 @@ function draw_dgp(; dims, K, seed, rate_spread_min)
     return dgp, X, y, spread_min
 end
 
-function run_bestkfork(index; name_run=missing)
+function run_bestkfork(rng::AbstractRNG, index; name_run=missing)
     name_exp = "bestkfork"
     mlf = getmlf()
 
@@ -138,11 +139,31 @@ function run_bestkfork(index; name_run=missing)
         K=mkscale_discrete(collect(3:32)),
         rate_spread_min=mkscale_minmax(1.0f-2, 2.0f0),
     )
-    # Run `2^4 == 16` configs.
+    # Run `2^4 == 16` quasi-random configs.
     m = 4
-    configs = configurations(hps_vary; m=m)
-    # Run each config 5 times.
-    nreps = 5
+    configs = configurations(
+        # Use even number seeds here. Ugly workaround for not having a simple
+        # split function available right now.
+        Random.Xoshiro(rand(rng, (2:div(typemax(Int), 2))) * 2 + index),
+        hps_vary;
+        m=m,
+    )
+    # Add the DGP config itself.
+    push!(configs, (; config_dgp.K, config_dgp.rate_spread_min))
+    # Add some more configs with the same K as the DGP.
+    configs_incomplete = configurations(
+        # Use uneven number seeds here. Ugly workaround for not having a simple
+        # split function available right now.
+        Random.Xoshiro(rand(rng, (2:div(typemax(Int), 2))) * 2 - 1 + index),
+        (; hps_vary.rate_spread_min);
+        m=3,
+    )
+    configs = vcat(
+        configs,
+        [@insert config.K = config_dgp.K for config in configs_incomplete],
+    )
+    # Run each config 7 times.
+    nreps = 7
     @info "Running $(length(configs)) configurations, each $nreps times …"
     @showprogress for config in configs, seed_model in 1:nreps
         mlfrun = runmlf(
@@ -187,6 +208,8 @@ function run_bestkfork(index; name_run=missing)
         end
     end
 end
+run_bestkfork(index; name_run=missing) =
+    run_bestkfork(Random.default_rng(), index; name_run=name_run)
 
 if abspath(PROGRAM_FILE) == @__FILE__
     let unparsed = deepcopy(ARGS),
