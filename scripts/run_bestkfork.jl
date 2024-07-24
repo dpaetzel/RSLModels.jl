@@ -122,8 +122,8 @@ function run_bestkfork(index; name_run=missing)
         K=mkscale_discrete(collect(3:32)),
         rate_spread_min=mkscale_minmax(1.0f-2, 2.0f0),
     )
-    # Generate 64 DGPs.
-    m = 6
+    # Generate up to `2^10 == 1024` DGPs.
+    m = 10
     configs_dgp = configurations(hps_vary_dgp; m=m)
 
     config_dgp = configs_dgp[index]
@@ -138,11 +138,11 @@ function run_bestkfork(index; name_run=missing)
         K=mkscale_discrete(collect(3:32)),
         rate_spread_min=mkscale_minmax(1.0f-2, 2.0f0),
     )
-    # Run 8 configs.
-    m = 3
+    # Run `2^4 == 16` configs.
+    m = 4
     configs = configurations(hps_vary; m=m)
-    # Run each config 3 times.
-    nreps = 3
+    # Run each config 5 times.
+    nreps = 5
     @info "Running $(length(configs)) configurations, each $nreps times …"
     @showprogress for config in configs, seed_model in 1:nreps
         mlfrun = runmlf(

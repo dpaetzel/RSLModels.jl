@@ -3,7 +3,7 @@
 #SBATCH --mem=10GB
 #SBATCH --cpus-per-task=2
 #SBATCH --time=2-00:00:00
-#SBATCH --array=1-64
+#SBATCH --array=1-256
 #SBATCH --output=output/%x-%A-%a.txt
 
 echo "$SLURM_JOB_ID"
