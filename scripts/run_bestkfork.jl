@@ -170,6 +170,7 @@ function run_bestkfork(rng::AbstractRNG, index; name_run=missing)
             mlf,
             name_exp;
             name_run=name_run,
+            index=index,
             dims=dimensions(dgp),
             K_dgp=length(dgp.model.conditions),
             # Log both the transformed and the untransformed `spread_min`
