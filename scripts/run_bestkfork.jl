@@ -13,7 +13,6 @@ using RSLModels.Models
 using RSLModels.Parameters
 using RSLModels.Tasks
 using Serialization
-using UnicodePlots
 
 const T = Float32
 const XType::DataType = AbstractMatrix{T}
