@@ -2,7 +2,7 @@
 
 julia_version = "1.10.4"
 manifest_format = "2.0"
-project_hash = "a4c559d89a1ade77464dd7fc891bc5faaccda497"
+project_hash = "55de00566dec17d1dcc12bde371a395c309c8626"
 
 [[deps.ARFFFiles]]
 deps = ["CategoricalArrays", "Dates", "Parsers", "Tables"]
@@ -678,6 +678,14 @@ weakdeps = ["StaticArrays"]
 
     [deps.ForwardDiff.extensions]
     ForwardDiffStaticArraysExt = "StaticArrays"
+
+[[deps.FractionalStrat]]
+deps = ["Random", "StatsBase"]
+git-tree-sha1 = "d33ca33e06212435be9351193dd9e5137e0e755b"
+repo-rev = "main"
+repo-url = "https://github.com/dpaetzel/FractionalStrat.jl"
+uuid = "69b693d1-6463-45e8-82d6-ca39d6253b1a"
+version = "0.1.0"
 
 [[deps.FreeType]]
 deps = ["CEnum", "FreeType2_jll"]

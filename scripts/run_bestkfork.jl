@@ -2,6 +2,7 @@ using Accessors
 using Combinatorics
 using Distances
 using Distributions
+using FractionalStrat
 using LandscapeSimple
 using LinearAlgebra
 using MLFlowUtils
@@ -165,7 +166,9 @@ function run_bestkfork(rng::AbstractRNG, index; name_run=missing)
     # Run each config 7 times.
     nreps = 7
     @info "Running $(length(configs)) configurations, each $nreps times …"
-    @showprogress for config in configs, seed_model in 1:nreps
+    @showprogress for config in configs,
+        (seed_split, seed_model) in zip(100:(100 + nreps), 1:nreps)
+
         mlfrun = runmlf(
             mlf,
             name_exp;
@@ -182,6 +185,17 @@ function run_bestkfork(rng::AbstractRNG, index; name_run=missing)
             seed_model=seed_model,
             config...,
         ) do mlf, mlfrun, params...
+            # Note that this seems to be a sensible default and is what the Python
+            # library verstack does as well.
+            prec = min(div(length(y), 10), 100)
+            idxs = fractionalstrat(
+                Random.Xoshiro(seed_split),
+                y,
+                [0.8, 0.2],
+                prec,
+            )
+            Xtrain, ytrain = (X[:, idxs[1]], y[idxs[1]])
+            Xtest, ytest = (X[:, idxs[2]], y[idxs[2]])
 
             # TODO Consider whether to set this to the actual value of the DGP
             spread_min = min(
@@ -197,15 +211,25 @@ function run_bestkfork(rng::AbstractRNG, index; name_run=missing)
             logparam(mlf, mlfrun, "spread_min", spread_min)
 
             local rng = Random.Xoshiro(seed_model)
-            conditions =
-                draw_conditions(rng, config.K, X; spread_min=spread_min)
-            model, M = fitlocal(conditions, X, y)
-            mae_ = mae(output(model, X), y)
-            rmse_ = rmse(output(model, X), y)
-            logmetric(mlf, mlfrun, "MAE", mae_)
-            logmetric(mlf, mlfrun, "RMSE", rmse_)
-            @info "Model MAE on training data: $mae_"
-            @info "Model RMSE on training data: $rmse_"
+            conditions = draw_conditions(
+                rng,
+                config.K,
+                Xtrain;
+                spread_min=spread_min,
+            )
+            model, M = fitlocal(conditions, Xtrain, ytrain)
+            mae_train = mae(output(model, Xtrain), ytrain)
+            rmse_train = mae(output(model, Xtrain), ytrain)
+            mae_test = mae(output(model, Xtest), ytest)
+            rmse_test = mae(output(model, Xtest), ytest)
+            logmetric(mlf, mlfrun, "train.mae", mae_train)
+            logmetric(mlf, mlfrun, "train.rmse", rmse_train)
+            logmetric(mlf, mlfrun, "test.mae", mae_test)
+            logmetric(mlf, mlfrun, "test.rmse", rmse_test)
+            @info "Model MAE on training data: $(round(mae_train; digits=3))"
+            @info "Model RMSE on training data: $(round(rmse_train; digits=3))"
+            @info "Model MAE on test data: $(round(mae_test; digits=3))"
+            @info "Model RMSE on test data: $(round(rmse_test; digits=3))"
         end
     end
 end
