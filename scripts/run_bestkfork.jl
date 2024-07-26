@@ -100,6 +100,8 @@ function draw_dgp(; dims, K, seed, rate_spread_min)
     )
 
     @info "Generating DGP …"
+    # TODO Doc that K is the number of non-default rules (i.e. we actually have
+    # K+1 rules in the end)
     dgp = generate(
         dims,
         ntrain,
@@ -174,8 +176,8 @@ function run_bestkfork(rng::AbstractRNG, index; name_run=missing)
             name_exp;
             name_run=name_run,
             index=index,
-            dims=dimensions(dgp),
-            K_dgp=length(dgp.model.conditions),
+            dims=config_dgp.dims,
+            K_dgp=config_dgp.K,
             # Log both the transformed and the untransformed `spread_min`
             # parameter for convenience.
             rate_spread_min_dgp=config_dgp[:rate_spread_min],
@@ -211,6 +213,8 @@ function run_bestkfork(rng::AbstractRNG, index; name_run=missing)
             logparam(mlf, mlfrun, "spread_min", spread_min)
 
             local rng = Random.Xoshiro(seed_model)
+            # TODO Doc that this generates K non-default conditions and one
+            # default one
             conditions = draw_conditions(
                 rng,
                 config.K,
