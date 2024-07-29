@@ -20,6 +20,9 @@ const T = Float32
 const XType::DataType = AbstractMatrix{T}
 const YType::DataType = AbstractVector{T}
 
+# E.g. defined like this in munoz2021.
+nmae(ŷ, y) = sum(abs.(y - ŷ)) / sum(abs.(y .- mean(y)))
+
 # TODO Consider to change params_spread
 function draw_conditions(rng, K, X; spread_min)
     dims, n = size(X)
@@ -133,10 +136,13 @@ function run_bestkfork(rng::AbstractRNG, index; name_run=missing)
     config_dgp = configs_dgp[index]
     dgp, X, y, spread_min_dgp = draw_dgp(; seed=index, config_dgp...)
 
-    mae_dgp = mae(output(dgp.model, X), y)
-    rmse_dgp = rmse(output(dgp.model, X), y)
-    @info "DGP MAE on training data: $mae_dgp"
-    @info "DGP RMSE on training data: $rmse_dgp"
+    yhat = output(dgp.model, X)
+    mae_dgp = mae(yhat, y)
+    rmse_dgp = rmse(yhat, y)
+    nmae_dgp = nmae(yhat, y)
+    @info "DGP MAE on all data: $mae_dgp"
+    @info "DGP RMSE on all data: $rmse_dgp"
+    @info "DGP NMAE on all data: $nmae_dgp"
 
     hps_vary = (;
         K=mkscale_discrete(collect(3:32)),
@@ -182,7 +188,7 @@ function run_bestkfork(rng::AbstractRNG, index; name_run=missing)
             # parameter for convenience.
             rate_spread_min_dgp=config_dgp[:rate_spread_min],
             # Log DGP performance for convenience.
-            (; mae_dgp, rmse_dgp)...,
+            (; mae_dgp, rmse_dgp, nmae_dgp)...,
             spread_min_dgp=spread_min_dgp,
             seed_model=seed_model,
             config...,
@@ -222,16 +228,22 @@ function run_bestkfork(rng::AbstractRNG, index; name_run=missing)
                 spread_min=spread_min,
             )
             model, M = fitlocal(conditions, Xtrain, ytrain)
+            nmae_train = nmae(output(model, Xtrain), ytrain)
             mae_train = mae(output(model, Xtrain), ytrain)
             rmse_train = mae(output(model, Xtrain), ytrain)
+            nmae_test = nmae(output(model, Xtest), ytest)
             mae_test = mae(output(model, Xtest), ytest)
             rmse_test = mae(output(model, Xtest), ytest)
+            logmetric(mlf, mlfrun, "train.nmae", nmae_train)
             logmetric(mlf, mlfrun, "train.mae", mae_train)
             logmetric(mlf, mlfrun, "train.rmse", rmse_train)
+            logmetric(mlf, mlfrun, "test.nmae", nmae_test)
             logmetric(mlf, mlfrun, "test.mae", mae_test)
             logmetric(mlf, mlfrun, "test.rmse", rmse_test)
+            @info "Model NMAE on training data: $(round(nmae_train; digits=3))"
             @info "Model MAE on training data: $(round(mae_train; digits=3))"
             @info "Model RMSE on training data: $(round(rmse_train; digits=3))"
+            @info "Model NMAE on test data: $(round(nmae_test; digits=3))"
             @info "Model MAE on test data: $(round(mae_test; digits=3))"
             @info "Model RMSE on test data: $(round(rmse_test; digits=3))"
         end
