@@ -69,13 +69,12 @@ function draw_constantmodel(
     # e.g. based on coef distribution bounds
     std_noise_out_min = one(T) / 1000
     std_noise_out = T(rand(rng, Uniform(std_noise_out_min, 0.2)))
-    # TODO Consider to fix coef_mix based on other rules
     if isdefault
         # If this is a default rule, set its mixing weight to the smallest
         # positive number.
         coef_mix = nextfloat(zero(T))
     else
-        coef_mix = one(T) / T(rand(rng, Uniform(std_noise_out, one(T))))
+        coef_mix = T(rand(rng, Uniform(0.01, one(T))))
     end
     return ConstantModel{T}(
         Normal{T}(mean_out, std_noise_out),
