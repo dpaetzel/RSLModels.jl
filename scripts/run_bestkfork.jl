@@ -122,6 +122,8 @@ function run_bestkfork(rng::AbstractRNG, index; name_run=missing)
             logmetric(mlf, mlfrun, "test.nmae", nmae_test)
             logmetric(mlf, mlfrun, "test.mae", mae_test)
             logmetric(mlf, mlfrun, "test.rmse", rmse_test)
+            # TODO Log train and test error of dgp as well (DGP may perform
+            # differently on different folds)!
             @info "Model NMAE on training data: $(round(nmae_train; digits=3))"
             @info "Model MAE on training data: $(round(mae_train; digits=3))"
             @info "Model RMSE on training data: $(round(rmse_train; digits=3))"
