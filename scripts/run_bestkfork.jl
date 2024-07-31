@@ -14,7 +14,8 @@ function run_bestkfork(rng::AbstractRNG, index; name_run=missing)
     configs_dgp = configurations(hps_vary_dgp; m=m)
 
     config_dgp = configs_dgp[index]
-    dgp, X, y, spread_min_dgp = draw_dgp(; seed=index, config_dgp...)
+    seed_dgp = rand(rng, 1:typemax(Int))
+    dgp, X, y, spread_min_dgp = draw_dgp(; seed=seed_dgp, config_dgp...)
 
     yhat = output(dgp.model, X)
     mae_dgp = mae(yhat, y)
@@ -70,6 +71,7 @@ function run_bestkfork(rng::AbstractRNG, index; name_run=missing)
             # Log DGP performance for convenience.
             (; mae_dgp, rmse_dgp, nmae_dgp)...,
             spread_min_dgp=spread_min_dgp,
+            seed_dgp=seed_dgp,
             seed_model=seed_model,
             config...,
         ) do mlf, mlfrun, params...
