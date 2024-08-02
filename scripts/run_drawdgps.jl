@@ -30,20 +30,35 @@ function run_drawdgps(rng::AbstractRNG, index; name_run=missing)
             spread_min_dgp=config_dgp.spread_min,
             seed_dgp=seed_dgp,
         ) do mlf, mlfrun, params...
-            dgp, X, y = draw_dgp(; seed=seed_dgp, config_dgp...)
+            # TODO Consider to preallocate at least X_test
+            dgp, X, y, X_test, y_test =
+                draw_dgp(; seed=seed_dgp, config_dgp...)
 
             yhat = output(dgp.model, X)
             mae_dgp = mae(yhat, y)
             rmse_dgp = rmse(yhat, y)
             nmae_dgp = nmae(yhat, y)
 
-            @info "DGP MAE on all data: $mae_dgp"
-            @info "DGP RMSE on all data: $rmse_dgp"
-            @info "DGP NMAE on all data: $nmae_dgp"
+            @info "DGP MAE on all data: $(round(mae_dgp; digits=3))"
+            @info "DGP RMSE on all data: $(round(rmse_dgp; digits=3))"
+            @info "DGP NMAE on all data: $(round(nmae_dgp; digits=3))"
 
             logmetric(mlf, mlfrun, "mae", mae_dgp)
             logmetric(mlf, mlfrun, "rmse", rmse_dgp)
             logmetric(mlf, mlfrun, "nmae", nmae_dgp)
+
+            m = Models.match(dgp.model, X_test)
+            mean_nmatch = mean(nmatch(m))
+            coverage = data_coverage(m)
+
+            @info "Estimated mean number of matching non-default rules " *
+                  "per data point: $(round(mean_nmatch; digits=3))"
+            @info "Estimated non-default rule coverage rate of input space: " *
+                  "$(round(coverage; digits=3))"
+
+            logmetric(mlf, mlfrun, "mean_nmatch", mean_nmatch)
+            logmetric(mlf, mlfrun, "coverage", coverage)
+
             return nothing
         end
     end

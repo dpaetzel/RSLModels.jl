@@ -13,6 +13,7 @@ using RSLModels.LocalModels
 using RSLModels.Models
 using RSLModels.Parameters
 using RSLModels.Tasks
+using RSLModels.Utils
 using Random
 using Serialization
 
@@ -105,12 +106,11 @@ function draw_dgp(; dims, K, seed, spread_min)
         ntrain,
         T;
         mode=:independent,
-        # We don't need no test data for this experiment.
-        n_test=0,
+        n_test=2 * ntrain,
         (; K, seed, spread_min)...,
     )
     @info "Generating training data …"
     # We discard test data here since it is empty anyways due to `n_test=0` above.
-    X, y, _, _, match_X = generate_data(dgp)
-    return dgp, X, y, spread_min
+    X, y, X_test, y_test, match_X = generate_data(dgp)
+    return dgp, X, y, X_test, y_test
 end

@@ -12,17 +12,26 @@ export data_coverage,
     data_overlap_pairs_mean,
     data_overlap_pairs_mean_per_rule,
     data_overlap_pairs_mean_per_ruleset,
+    nmatch,
     mjbad,
     mjgood,
     mjtada,
     onall,
     readstats
 
+function data_overlaps(matching_matrix::AbstractMatrix{Bool})
+    @warn "Deprecated; passes through to `nmatch`"
+
+    return nmatch(matching_matrix)
+end
+
 """
+How many non-default rules match each data point.
+
 Assumes that the last column of the matching matrix is all-ones due to being a
 default rule's column.
 """
-function data_overlaps(matching_matrix::AbstractMatrix{Bool})
+function nmatch(matching_matrix::AbstractMatrix{Bool})
     # Do not consider the default rule.
     m = matching_matrix[:, 1:(end - 1)]
 
@@ -31,13 +40,16 @@ function data_overlaps(matching_matrix::AbstractMatrix{Bool})
 end
 
 """
+Number of pairwise overlaps per data point (i.e. how many rule pairs overlap
+there).
+
 Assumes that the last column of the matching matrix is all-ones due to being a
 default rule's column.
 """
 function data_overlap_pairs(matching_matrix::AbstractMatrix{Bool})
+    @warn "`data_overlap_pairs` is probably not that useful"
     count_overlap = data_overlaps(matching_matrix)
 
-    # Compute the number of pairwise overlaps induced by these rules.
     return binomial.(count_overlap, 2)
 end
 
@@ -48,6 +60,7 @@ set.
 function data_overlap_pairs_mean_per_ruleset(
     matching_matrix::AbstractMatrix{Bool},
 )
+    @warn "`data_overlap_pairs_mean_per_ruleset` is probably not that useful"
     overlap_pairs = data_overlap_pairs(matching_matrix)
 
     return sum(overlap_pairs) / size(matching_matrix, 1)
@@ -59,17 +72,21 @@ Mean rate (of all data points) of pairwise overlapping data points per rule.
 function data_overlap_pairs_mean_per_rule(
     matching_matrix::AbstractMatrix{Bool},
 )
+    @warn "`data_overlap_pairs_mean_per_rule` is probably not that useful"
     # Have to remove the default rule in the denominator hence the -1.
     return data_overlap_pairs_mean_per_ruleset(matching_matrix) /
            (size(matching_matrix, 2) - 1)
 end
 
 function data_overlap_mean_norm(matching_matrix::AbstractMatrix{Bool})
+    @warn "`data_overlap_pairs_mean_norm` is probably not that useful"
     return data_overlap_pairs_mean(matching_matrix) /
            binomial(size(matching_matrix, 2), 2)
 end
 
 """
+Rate of data points covered by non-default rules.
+
 Assumes that the last column of the matching matrix is all-ones due to being a
 default rule's column.
 """
