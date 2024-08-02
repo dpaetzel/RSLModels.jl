@@ -93,16 +93,11 @@ function cached(f, fname::String, args::NamedTuple; dname="cache")
 end
 
 # Create a random DGP without caring about non-default coverage.
-function draw_dgp(; dims, K, seed, rate_spread_min)
+function draw_dgp(; dims, K, seed, spread_min)
     ntrain = min(Parameters.n(dims), Int(1e6))
 
-    # Slightly saner parametrization for `spread_min`.
-    spread_min = min(
-        Intervals.spread_ideal_cubes(dims, K; factor=rate_spread_min),
-        0.49f0,
-    )
-
-    @info "Generating DGP …"
+    @info "Generating DGP with dims=$dims, K=$K, " *
+          "spread_min≈$(round(spread_min; digits=3)), seed=$seed …"
     # TODO Doc that K is the number of non-default rules (i.e. we actually have
     # K+1 rules in the end)
     dgp = generate(

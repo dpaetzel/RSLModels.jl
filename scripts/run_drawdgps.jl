@@ -10,7 +10,7 @@ function run_drawdgps(rng::AbstractRNG, index; name_run=missing)
     hps_vary_dgp = (;
         dims=mkscale_discrete(collect(1:20)),
         K=mkscale_discrete(collect(3:32)),
-        rate_spread_min=mkscale_minmax(1.0f-2, 2.0f0),
+        spread_min=mkscale_minmax(1.0f-2, 0.5f0),
     )
     # Generate up to `2^16 == 65536` DGPs.
     m = 16
@@ -27,16 +27,10 @@ function run_drawdgps(rng::AbstractRNG, index; name_run=missing)
             index=index,
             dims=config_dgp.dims,
             K_dgp=config_dgp.K,
-            # Log both the transformed and the untransformed `spread_min`
-            # parameter for convenience.
-            rate_spread_min_dgp=config_dgp[:rate_spread_min],
+            spread_min_dgp=config_dgp.spread_min,
             seed_dgp=seed_dgp,
         ) do mlf, mlfrun, params...
-            dgp, X, y, spread_min_dgp =
-                draw_dgp(; seed=seed_dgp, config_dgp...)
-            # Since `spread_min` is deterministically derived from
-            # `rate_spread_min` and `dims`, we log it as a parameter.
-            logparam(mlf, mlfrun, "spread_min", spread_min_dgp)
+            dgp, X, y = draw_dgp(; seed=seed_dgp, config_dgp...)
 
             yhat = output(dgp.model, X)
             mae_dgp = mae(yhat, y)

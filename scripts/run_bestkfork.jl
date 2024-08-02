@@ -9,6 +9,7 @@ function run_bestkfork(rng::AbstractRNG, index; name_run=missing)
         K=mkscale_discrete(collect(3:32)),
         rate_spread_min=mkscale_minmax(1.0f-2, 2.0f0),
     )
+    error("Gotta compute spread_min here because not done any more by drawdgp")
     # Generate up to `2^10 == 1024` DGPs.
     m = 10
     configs_dgp = configurations(hps_vary_dgp; m=m)
