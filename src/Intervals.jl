@@ -3,6 +3,7 @@ module Intervals
 include("Intervals/Parameters.jl")
 
 using AutoHashEquals
+using Combinatorics
 using Distributions
 using LinearAlgebra
 using Memoize
@@ -10,9 +11,13 @@ using Mmap
 using Random
 using StatsBase
 
+import LandscapeSimple: sobols
+
 import RSLModels.Parameters: n
 
 export Interval,
+    coverage,
+    coverage_approx,
     dimensions,
     draw_interval,
     draw_intervals,
@@ -731,6 +736,132 @@ function mutate(
     idx = indices
     intervals_changed[idx] .= mutate.(intervals_changed[idx]; factor=factor)
     return intervals_changed
+end
+
+"""
+    overlap_volume(intervals)
+
+Exact (i.e. FP-exact) volume of the overlap of the set of intervals.
+"""
+function overlap_volume(
+    intervals::AbstractVector{Interval{T}},
+) where {T<:Number}
+    DX = dimensions(intervals[1])
+
+    # Start with neutral element of product.
+    volume = one(T)
+    for idx in 1:DX
+        # Determine the maximum of the lower and the minimum of the upper
+        # bounds.
+        lbound_max = maximum(interval.lbound[idx] for interval in intervals)
+        ubound_min = minimum(interval.ubound[idx] for interval in intervals)
+
+        # Check if the intervals overlap in the current dimension. If not for
+        # any of the dimensions, then the overlap volume is 0.
+        if lbound_max > ubound_min
+            return zero(T)
+        end
+
+        # Calculate the length of overlap in this dimension.
+        overlap_length = ubound_min - lbound_max
+        volume *= overlap_length
+    end
+
+    return volume
+end
+
+"""
+    coverage(intervals; <keyword arguments>)
+
+Compute the rate of space jointly covered by the given vector of
+intervals. Space extent to consider is defined by `x_min` and `x_max` keyword
+arguments.
+
+Note that this scales badly with the number of intervals to consider due to
+combinatorical explosion.
+"""
+function coverage(
+    intervals::AbstractVector{Interval{T}},
+    x_min=xmin(T),
+    x_max=xmax(T),
+) where {T<:Number}
+    dims = dimensions(intervals[1])
+    K = length(intervals)
+    vol_total = volume(dims; (; x_max, x_min)...)
+
+    vol_uncovered = vol_total
+    for K_ in 1:K
+        # Use the inclusion/exclusion principle to not count stuff more than
+        # once. I.e. subtract covered by at least 2, add covered by at least 3,
+        # subtract covered by at least 4, etc.
+        for intervals_ in combinations(intervals, K_)
+            vol_uncovered += (-1)^K_ * overlap_volume(intervals_)
+        end
+    end
+
+    return vol_total - vol_uncovered
+end
+
+"""
+    coverage_approx([rng,] intervals; <keyword arguments>)
+
+Approximate `coverage` by generating `nsamples` samples from a scrambled (hence
+the RNG) Sobol sequence, transforming them to the input space and checking how
+many are not in any of the given intervals.
+
+# Arguments
+
+- `rng::AbstractRNG`:
+- `intervals::AbstractVector{Interval{T}}`:
+- `nsamples::Int=RSLModels.Parameters.n(dimensions(intervals[1]))`:
+- `x_min::T`:
+- `x_max::T`:
+"""
+function coverage_approx(
+    rng::AbstractRNG,
+    intervals::AbstractVector{Interval{T}};
+    # nsamples::Int=n(dimensions(intervals[1])),
+    nsamples::Int=(2^dimensions(intervals[1])) * 256,
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
+) where {T<:Number}
+    dims = dimensions(intervals[1])
+    # Sobol' sequence wants be of a length that is a power of 2.
+    X = sobols(rng, dims; m=Int(ceil(log2(nsamples)))) .* (x_max - x_min)
+    return coverage_approx(intervals, X; (; x_min, x_max)...)
+end
+coverage_approx(intervals; kwargs...) =
+    coverage_approx(Random.default_rng(), intervals; kwargs...)
+
+"""
+    coverage_approx(intervals, X; <keyword arguments>)
+
+Like `coverage_approx(intervals)` but you can provide your own samples `X` to
+use for computing approximate coverage.
+
+# Arguments
+
+- `x_min::T`:
+- `x_max::T`:
+"""
+function coverage_approx(
+    intervals::AbstractVector{Interval{T}},
+    X::AbstractMatrix{T};
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
+) where {T<:Number}
+    mm = elemof(X, intervals)
+    return coverage_approx(mm)
+end
+
+"""
+    coverage_approx(mm; <keyword arguments>)
+
+Like `coverage_approx(intervals)` but you provide the matching matrix directly.
+"""
+function coverage_approx(mm::AbstractMatrix{Bool})
+    nsamples = size(mm, 1)
+    return count(any(mm; dims=2)) / nsamples
 end
 
 end

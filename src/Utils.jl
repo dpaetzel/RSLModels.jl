@@ -91,6 +91,11 @@ Assumes that the last column of the matching matrix is all-ones due to being a
 default rule's column.
 """
 function data_coverage(matching_matrix::AbstractMatrix{Bool})
+    @warn (
+        "`Utils.data_coverage` is deprecated, use `Intervals.coverage_approx` " *
+        "instead but make sure to get rid of the default rule column first"
+    )
+
     # Do not consider the default rule.
     m = matching_matrix[:, 1:(end - 1)]
 
