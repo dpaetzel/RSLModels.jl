@@ -399,8 +399,12 @@ If no `rng` is provided, use the `Random.default_rng()`.
 - `params_spread::Tuple{T, T}`: a and b parameters for the beta
   distribution.
 - `rate_coverage_min::T`: [0, 1].
-- `n_samples`: Only if `X` is not given. Size of the uniformly distributed
-  sample from the input space to generate.
+- `nsamples::Int=2^dimensions(intervals[1]) * 64`: Only if `X` is not given.
+  Size of the scrambled Sobol' distributed sample from the input space to
+  generate. If not a power of `2`, the next largest power of 2 is used (Sobol'
+  sequence properties are fulfilled only for powers of 2). Note that `nsamples`
+  by default is smaller by a factor than what is used for `coverage_approx` to
+  save some compute.
 - `remove_final_fully_overlapped`:
 - `x_min::T`:
 - `x_max::T`:
@@ -411,7 +415,7 @@ function draw_intervals(
     rng::AbstractRNG,
     dims::Int,
     ::Type{T}=Float32;
-    n_samples::Int=n(dims),
+    nsamples::Int=2^dims * 128,
     usemmap::Bool=false,
     x_min::T=xmin(T),
     x_max::T=xmax(T),
@@ -419,7 +423,10 @@ function draw_intervals(
 ) where {T<:Number}
     X::Matrix{T} = if usemmap
         (path_X, io_X) = mktemp(tempdir())
-        X = mmap(io_X, Matrix{T}, (dims, n_samples))
+        X = mmap(io_X, Matrix{T}, (dims, nsamples))
+        error(
+            "mmap does not yet support the Sobol' sequence because sobol! does not exist yet",
+        )
         # Note that we use in-place `rand!` here not only for performance
         # reasons but also because this means that the RNG is in the same state
         # after initializing `X` independent of whether we memory-map or not.
@@ -429,7 +436,7 @@ function draw_intervals(
         # difficulties
         X
     else
-        X = rand(rng, T, dims, n_samples) .* (x_max - x_min)
+        X = sobols(rng, dims; m=Int(ceil(log2(nsamples)))) .* (x_max - x_min)
         X
     end
 
