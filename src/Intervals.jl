@@ -469,9 +469,9 @@ function draw_intervals(
     n_intervals_max::Int=1000,
     verbosity::Int=0,
 ) where {T<:Number}
-    DX, n_samples = size(X)
-    M = Matrix{Bool}(undef, n_samples, n_intervals_max)
-    matched = fill(false, n_samples)
+    DX, nsamples = size(X)
+    M = Matrix{Bool}(undef, nsamples, n_intervals_max)
+    matched = fill(false, nsamples)
     intervals::Vector{Interval{T}} = Interval{T}[]
 
     rate_coverage = 0.0
@@ -481,13 +481,12 @@ function draw_intervals(
         @debug "Current coverage: $(round(rate_coverage; digits=2)) " *
                "of required $rate_coverage_min"
 
-        # TODO Consider to enforce matching a configurable number of data points
+        # TODO Consider to enforce matching a configurable number of (more than
+        # one) data points
 
-        idx = rand(rng, 1:n_samples)
-        # Note that this may use the same `x` for multiple intervals which is
-        # probably not wanted. However, filtering for unmatched `x` is probably
-        # not that much cheaper than just trying any `x` and possibly discarding
-        # the interval.
+        # Select an index referring to an element of `X` that is not matched
+        # yet.
+        idx = rand(rng, findall(.!matched))
         x = X[:, idx]
 
         interval = draw_interval(
@@ -503,19 +502,10 @@ function draw_intervals(
         # Compute the matching vector and store it in the next column of `M`.
         elemof!(view(M, :, length(intervals) + 1), X, interval)
 
-        # If the just-created interval is fully covered by the other intervals
-        # (at least as measured by looking at `X`), then do retry.
-        #
-        # Note that the predicate corresponds to `!any(m .&& .!matched)` but we
-        # try not to compute stuff twice.
-        matched_new = view(M, :, length(intervals) + 1) .|| matched
-        if all(matched_new .== matched)
-            continue
-        else
-            push!(intervals, interval)
-            matched .= matched_new
-            rate_coverage = count(matched) / n_samples
-        end
+        # Update the vector indicating which samples are already matched.
+        matched .|= view(M, :, length(intervals) + 1)
+        push!(intervals, interval)
+        rate_coverage = count(matched) / nsamples
     end
 
     # Keep only the columns of M that were actually used.
