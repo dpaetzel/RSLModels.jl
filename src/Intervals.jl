@@ -806,14 +806,14 @@ end
     coverage_approx([rng,] intervals; <keyword arguments>)
 
 Approximate `coverage` by generating `nsamples` samples from a scrambled (hence
-the RNG) Sobol sequence, transforming them to the input space and checking how
+the RNG) Sobol' sequence, transforming them to the input space and checking how
 many are not in any of the given intervals.
 
 # Arguments
 
 - `rng::AbstractRNG`:
 - `intervals::AbstractVector{Interval{T}}`:
-- `nsamples::Int=RSLModels.Parameters.n(dimensions(intervals[1]))`:
+- `nsamples::Int=2^dimensions(intervals[1]) * 256`:
 - `x_min::T`:
 - `x_max::T`:
 """
@@ -862,6 +862,103 @@ Like `coverage_approx(intervals)` but you provide the matching matrix directly.
 function coverage_approx(mm::AbstractMatrix{Bool})
     nsamples = size(mm, 1)
     return count(any(mm; dims=2)) / nsamples
+end
+
+"""
+    overlap_rate(intervals; <keyword arguments>)
+
+Compute the rate of space where more than one rule matches.
+
+# Arguments
+
+- `x_min::T`:
+- `x_max::T`:
+"""
+function overlap_rate(
+    intervals::AbstractVector{Interval{T}};
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
+) where {T<:Number}
+    dims = dimensions(intervals[1])
+    K = length(intervals)
+    vol_total = volume(dims; (; x_max, x_min)...)
+
+    vol_overlap = zero(T)
+    for K_ in 2:K
+        # Use the inclusion/exclusion principle to not count stuff more than
+        # once. I.e. add covered by at least 2, subtract covered by at least 3,
+        # add covered by at least 4, etc.
+        #
+        # The `K_-1` is necessary because we start counting at 2. I think.
+        # Anyway, it works.
+        for intervals_ in combinations(intervals, K_)
+            term = (-1)^K_ * (K_ - 1) * overlap_volume(intervals_)
+            vol_overlap += term
+        end
+    end
+
+    return vol_overlap / vol_total
+end
+
+"""
+    overlap_rate_approx([rng,] intervals; <keyword arguments>)
+
+Approximate overlap rate by generating `nsamples` samples from a scrambled
+(hence the RNG) Sobol' sequence, transforming them to the input space and
+checking how many are covered by more than one interval.
+
+# Arguments
+
+- `rng::AbstractRNG`:
+- `intervals::AbstractVector{Interval{T}}`:
+- `nsamples::Int=2^dimensions(intervals[1]) * 256`:
+- `x_min::T`:
+- `x_max::T`:
+"""
+function overlap_rate_approx(
+    rng::AbstractRNG,
+    intervals::AbstractVector{Interval{T}};
+    # nsamples::Int=n(dimensions(intervals[1])),
+    nsamples::Int=(2^dimensions(intervals[1])) * 256,
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
+) where {T<:Number}
+    dims = dimensions(intervals[1])
+    # Sobol' sequence wants be of a length that is a power of 2.
+    X = sobols(rng, dims; m=Int(ceil(log2(nsamples)))) .* (x_max - x_min)
+    return overlap_rate_approx(intervals, X; (; x_min, x_max)...)
+end
+overlap_rate_approx(intervals; kwargs...) =
+    overlap_rate_approx(Random.default_rng(), intervals; kwargs...)
+
+"""
+    overlap_rate_approx(intervals, X; <keyword arguments>)
+
+Like `overlap_rate_approx(intervals)` but you can provide your own samples `X` to
+use for computing approximate overlap rate.
+
+# Arguments
+
+- `x_min::T`:
+- `x_max::T`:
+"""
+function overlap_rate_approx(
+    intervals::AbstractVector{Interval{T}},
+    X::AbstractMatrix{T};
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
+) where {T<:Number}
+    mm = elemof(X, intervals)
+    return overlap_rate_approx(mm)
+end
+
+"""
+    overlap_rate_approx(mm; <keyword arguments>)
+
+Like `overlap_rate_approx(intervals)` but you provide the matching matrix directly.
+"""
+function overlap_rate_approx(mm::AbstractMatrix{Bool})
+    return count(sum(mm; dims=2) .> 1) / size(mm, 1)
 end
 
 end
