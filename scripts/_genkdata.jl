@@ -30,7 +30,7 @@ function mysample1(
     a = rand(rng, Float32) * 199 + 1
     b = rand(rng, Float32) * 199 + 1
 
-    rate_coverage, intervals = draw_intervals(
+    rate_coverage, rate_overlap, intervals = draw_intervals(
         rng,
         DX;
         rate_coverage_min=rate_coverage_min,
@@ -51,5 +51,6 @@ function mysample1(
         :b => b,
         :rate_coverage => rate_coverage,
         :K => K,
+        :rate_overlap => rate_overlap,
     )
 end

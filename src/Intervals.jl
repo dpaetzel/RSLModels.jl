@@ -518,14 +518,14 @@ function draw_intervals(
     # Keep only the columns of M that were actually used.
     M_ = view(M, :, 1:length(intervals))
 
-    intervals_final = if remove_final_fully_overlapped
+    intervals_final, M_final = if remove_final_fully_overlapped
         if verbosity >= 10
             println("Removing fully overlapped intervals …")
         end
         # Note that we have to `hcat` `M_` because it is a vector of vectors.
         remove_fully_overlapped(intervals, X; matching_matrix=M_)
     else
-        intervals
+        intervals, M_
     end
 
     if rate_coverage < rate_coverage_min
@@ -535,12 +535,18 @@ function draw_intervals(
               "$rate_coverage_min" maxlog = 10
     end
 
-    return rate_coverage, intervals
+    # While we're at it, cheaply fetch an overlap rate estimate.
+    rate_overlap = overlap_rate_approx(M_final)
+
+    return rate_coverage, rate_overlap, intervals
 end
 
 """
 Remove intervals that only match data points from `X` that the remaining
 intervals match as well.
+
+Also return a view of the matching matrix only containing the columns
+corresponding to the matching vectors of the returned intervals
 """
 function remove_fully_overlapped(
     intervals::AbstractVector{Interval{T}},
@@ -566,13 +572,17 @@ function remove_fully_overlapped(
         if !any(view(matching_matrix, :, k) .&& .!m_others)
             matching_matrix = view(matching_matrix, :, idxs)
             view_intervals = view(view_intervals, idxs)
+            # Do not increase `k` since we removed one interval (and
+            # correspondingly the next one “slid” to position `k`).
         else
             k += 1
         end
     end
 
     # Get the intervals pointed to by the view and return copies of them.
-    return intervals[parentindices(view_intervals)...]
+    #
+    # Also return the matching matrix view.
+    return intervals[parentindices(view_intervals)...], matching_matrix
 end
 
 """

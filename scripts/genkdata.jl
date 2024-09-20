@@ -73,6 +73,7 @@ process.
                     out[:b],
                     out[:rate_coverage],
                     out[:K],
+                    out[:rate_overlap],
                 ],
                 ",",
             )
