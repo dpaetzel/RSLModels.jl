@@ -8,7 +8,7 @@ using RSLModels.Intervals
 using RSLModels.Utils
 
 DXs_default::Vector{Int} = [2, 3, 5, 8, 12]
-rates_coverage_min::Vector{Float64} = [0.75, 0.9]
+rates_coverage_min::Vector{Float32} = [0.75f0, 0.9f0]
 
 """
 Sample the condition set–drawing process many times and write statistics (most

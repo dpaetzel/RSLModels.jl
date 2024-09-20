@@ -24,11 +24,11 @@ function mysample1(
 )
     # TODO Consider to use a slightly informed distribution for `spread_min`.
     # spread_min = hist(rand(Beta(2, 2), 10000) / 2; bins=30)
-    spread_min = rand(rng) / 2
+    spread_min = rand(rng, Float32) / 2
 
     # TODO Consider to invest time in choosing sensible ranges here
-    a = rand(rng) * 199 + 1
-    b = rand(rng) * 199 + 1
+    a = rand(rng, Float32) * 199 + 1
+    b = rand(rng, Float32) * 199 + 1
 
     rate_coverage, intervals = draw_intervals(
         rng,
