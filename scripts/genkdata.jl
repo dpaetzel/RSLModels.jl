@@ -73,6 +73,8 @@ process.
                     out[:b],
                     out[:rate_coverage],
                     out[:K],
+                    out[:volume_mean],
+                    out[:volume_var],
                     out[:rate_overlap],
                 ],
                 ",",

@@ -42,6 +42,7 @@ function mysample1(
     )
 
     K = length(intervals)
+    volumes = volume.(intervals)
 
     return Dict(
         :DX => DX,
@@ -51,6 +52,8 @@ function mysample1(
         :b => b,
         :rate_coverage => rate_coverage,
         :K => K,
+        :volume_mean => mean(volumes),
+        :volume_var => var(volumes),
         :rate_overlap => rate_overlap,
     )
 end
