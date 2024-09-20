@@ -5,16 +5,6 @@ using Random
 
 using RSLModels.Intervals
 
-function mysample1(DX, rate_coverage_min; usemmap=false, n_intervals_max=100)
-    return mysample1(
-        Random.default_rng(),
-        DX,
-        rate_coverage_min;
-        usemmap=usemmap,
-        n_intervals_max=n_intervals_max,
-    )
-end
-
 function mysample1(
     rng::AbstractRNG,
     DX,
@@ -57,3 +47,6 @@ function mysample1(
         :rate_overlap => rate_overlap,
     )
 end
+
+mysample1(DX, rate_coverage_min; kwargs...) =
+    mysample1(Random.default_rng(), DX, rate_coverage_min; kwargs...)
