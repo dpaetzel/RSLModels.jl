@@ -2,13 +2,14 @@ using Comonicon
 using Dates
 using Distributed
 using Distributions
+using LandscapeSimple
 using ProgressMeter
 
 using RSLModels.Intervals
 using RSLModels.Utils
 
 DXs_default::Vector{Int} = [2, 3, 5, 8, 12]
-rates_coverage_min::Vector{Float32} = [0.75f0, 0.9f0]
+rates_coverage_min::Vector{Float32} = [0.5f0, 0.8f0]
 
 """
 Sample the condition set–drawing process many times and write statistics (most
@@ -22,15 +23,20 @@ process.
 
 # Options
 
-- `--n-iter`: Number of times to sample.
+- `--n-iter`: Minimum number of times to sample each combination of `DX` and
+  `rate_coverage_min` (the number of times we sample are always powers of two,
+  i.e. we use the smallest `m` such that `2^m ≥ n_iter`, i.e. `m =
+  Int(ceil(log2(n_iter)))`).
 - `--usemmap`: Whether to memory-map large arrays (X, y, matching matrices, …)
   to disk and save RAM that way.
+- `--seed`: Random seed to use for scrambling the Sobol' sequence.
 """
 @main function mysample(
     DXs::Int...;
-    n_iter::Int=100,
+    n_iter::Int=128,
     usemmap::Bool=false,
     rates_coverage_min=rates_coverage_min,
+    seed::Int=31,
 )
     if isempty(DXs)
         println("No DXs given, using default $DXs_default …")
@@ -39,14 +45,38 @@ process.
 
     @everywhere include((@__DIR__) * "/_genkdata.jl")
 
-    iter = collect(Iterators.product(1:n_iter, DXs, rates_coverage_min))
+    iter =
+        NamedTuple{(
+            :DX,
+            :rate_coverage_min,
+        )}.(collect(Iterators.product(DXs, rates_coverage_min)),)
+
+    hps_vary = (;
+        # Mean cannot be 0 or 1 because those are degenerate cases of the
+        # distribution.
+        mean_beta=mkscale_minmax(0.01f0, 0.99f0),
+        # Rate of the variance (possible range of variance values depends on the
+        # mean).
+        rate_var_beta=mkscale_minmax(0.0f0, 1.0f0),
+        spread_min=mkscale_minmax(0.0f0, 0.5f0),
+    )
+    rng = Random.Xoshiro(seed)
+    m = Int(ceil(log2(n_iter)))
+    confs =
+        [merge.(Ref(it), configurations(rng, hps_vary; m=m)) for it in iter]
+    # Extract vectors of configurations per object in `iter` to their own
+    # dimension.
+    confs = [
+        confs[i, j][k] for i in axes(confs, 1), j in axes(confs, 2),
+        k in 1:length(confs[1])
+    ]
 
     # Pattern from
     # https://github.com/timholy/ProgressMeter.jl/tree/master#tips-for-parallel-programming
     # (but fixed).
-    prog = Progress(length(iter))
+    prog = Progress(length(confs))
     channel = RemoteChannel(() -> Channel{Bool}())
-    channel_out = RemoteChannel(() -> Channel{Tuple{Int64,Any}}())
+    channel_out = RemoteChannel(() -> Channel{Any}())
 
     # Open a file in append mode, include a short random ID to keep the file
     # name readable while decreasing the possibility of collisions in the
@@ -62,7 +92,7 @@ process.
     @sync begin
         # The first task updates the progress bar and collects the results.
         @async while take!(channel)
-            (i, out) = take!(channel_out)
+            out = take!(channel_out)
 
             line = join(
                 [
@@ -93,10 +123,13 @@ process.
         @async begin
             # Note that we have to add a `@sync` here since otherwise the
             # `false` is written to the channel first.
-            @sync @distributed for (i, DX, rate_coverage_min) in iter
+            @sync @distributed for conf in confs
                 out = mysample1(
-                    DX,
-                    rate_coverage_min;
+                    conf.DX,
+                    conf.rate_coverage_min;
+                    spread_min=conf.spread_min,
+                    mean_beta=conf.mean_beta,
+                    rate_var_beta=conf.rate_var_beta,
                     usemmap=usemmap,
                     n_intervals_max=100,
                 )
@@ -105,7 +138,7 @@ process.
                 put!(channel, true)
 
                 # Push result.
-                put!(channel_out, (i, out))
+                put!(channel_out, out)
             end
             # Tell the progress bar and result fetching task to finish.
             put!(channel, false)

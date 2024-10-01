@@ -792,6 +792,7 @@ function coverage(
     x_min=xmin(Float32),
     x_max=xmax(Float32),
 ) where {T<:Number}
+    @warn "Think about whether we want to compute a rate for coverage instead of an absolute difference"
     dims = dimensions(intervals[1])
     K = length(intervals)
     vol_total = volume(dims; (; x_max, x_min)...)

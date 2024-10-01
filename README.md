@@ -10,7 +10,7 @@ shipped with the library), you should generate your own one.
 
 ```
 nix develop --impure
-julia -p 20 --project=. scripts/genkdata.jl --n-iter 10000
+julia -p 10 --project=. scripts/genkdata.jl --n-iter (math 128 '*' 128)
 ```
 
 
@@ -36,7 +36,6 @@ A Slurm job corresponding to
 
 ```
 nix develop . --impure --command julia -p 4 --project=. scripts/genkdata.jl --usemmap --n-iter=2000
-
 ```
 
 running on an allocation of 4 cores of an *AMD EPYC 7502 32-Core Processor* and

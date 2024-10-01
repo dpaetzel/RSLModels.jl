@@ -13,8 +13,18 @@ using Tables
 export histmode, selectparams
 
 # TODO Lock this header with genkdata.jl
-const csv_header::Vector{Symbol} =
-    [:DX, :rate_coverage_min, :spread_min, :a, :b, :rate_coverage, :K]
+const csv_header::Vector{Symbol} = [
+    :DX,
+    :rate_coverage_min,
+    :spread_min,
+    :a,
+    :b,
+    :rate_coverage,
+    :K,
+    :volume_mean,
+    :volume_var,
+    :rate_overlap,
+]
 
 """
 If the given path is a file, SHA256 hash its contents and return the resulting
