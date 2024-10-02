@@ -62,4 +62,22 @@ function normtraversalcount(
     return tc / max_tc
 end
 
+dissim_cond = normtraversalcount
+
+function dissim(intervals1, intervals2, X)
+    # Build a matrix of all pairwise dissimilarities.
+    K1 = length(intervals1)
+    K2 = length(intervals2)
+    dissims = fill(Inf, (K1, K2))
+    for i2 in 1:K2
+        for i1 in 1:K1
+            dissims[i1, i2] = dissim_cond(intervals1[i1], intervals2[i2], X)
+        end
+    end
+
+    # Summing over one set of intervals and taking the minimum with respect to
+    # the other can be done rather straightforwardly now.
+    return (sum(minimum(dissims; dims=1)) + sum(minimum(dissims; dims=2))) / 2
+end
+
 end # module

@@ -87,8 +87,9 @@ function traversed_indices(
     ubound_l = min.(interval1.ubound, interval2.ubound)
     ubound_u = max.(interval1.ubound, interval2.ubound)
 
-    idx_trav_l = inhull .&& (lbound_l' .<= X .<= lbound_u')
-    idx_trav_u = inhull .&& (ubound_l' .<= X .<= ubound_u')
+    error("This may be broken, have to check")
+    idx_trav_l = inhull .&& (lbound_l .<= X .<= lbound_u)
+    idx_trav_u = inhull .&& (ubound_l .<= X .<= ubound_u)
     return idx_trav_l, idx_trav_u
 end
 
@@ -123,10 +124,11 @@ Larger values means “more similar”, the highest possible values is 0 (i.e. t
 is a negated dissimilarity measure).
 """
 function simf_traversal_count_root(X::AbstractMatrix{T}) where {T<:Number}
+    error("Have to add normalization here")
     function simf(i1, i2)
         idx_trav_l, idx_trav_u = traversed_indices(i1, i2, X)
         ns_trav = [sum(idx_trav_l; dims=1) sum(idx_trav_u; dims=1)]
-        return -sum(ns_trav .^ (1 / dimensions(i1)))
+        return sum(ns_trav .^ (1 / dimensions(i1)))
     end
     return simf
 end
