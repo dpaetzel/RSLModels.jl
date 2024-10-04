@@ -146,7 +146,7 @@ process.
                     mean_beta=conf.mean_beta,
                     rate_var_beta=conf.rate_var_beta,
                     usemmap=usemmap,
-                    n_intervals_max=100,
+                    n_intervals_max=70,
                 )
 
                 # Trigger process bar update and result fetching.
