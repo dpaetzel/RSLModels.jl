@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+#SBATCH --partition=cpu-prio
+#SBATCH --mem=30GB
+#SBATCH --cpus-per-task=6
+#SBATCH --time=2-00:00:00
+#SBATCH --array=0-127
+#SBATCH --output=output/%x-%A-%a.txt
+
+
+# We need roughly 6GB RAM per (hard-)worker (one worker only writes the file and
+# is not counted as a hard-worker). We want RAM to be small enough that we can
+# fit into schedule holes.
+
+
+echo "$SLURM_JOB_ID"
+echo "${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID}"
+
+n_iter=$((128 * 128))
+
+
+if (( $n_iter % $SLURM_ARRAY_TASK_COUNT != 0 )); then
+    echo Error: Number of iterations not divisible by SLURM_ARRAY_TASK_COUNT
+    exit 1
+fi
+
+# How many configs to do in a job.
+n_configs_per_task=$((n_iter / SLURM_ARRAY_TASK_COUNT))
+echo Will do $n_configs_per_task configs per Slurm task.
+
+start_index=$((SLURM_ARRAY_TASK_ID * n_configs_per_task + 1))
+end_index=$(((SLURM_ARRAY_TASK_ID + 1) * n_configs_per_task))
+procs=$((SLURM_CPUS_PER_TASK - 1))
+
+echo srun nix develop . --impure --command julia --procs=$procs --project=. scripts/genkdata.jl \
+    --n-iter=$n_iter --index-start=$start_index --index-end=$end_index
+srun nix develop . --impure --command julia --procs=$procs --project=. scripts/genkdata.jl \
+    --n-iter=$n_iter --index-start=$start_index --index-end=$end_index
