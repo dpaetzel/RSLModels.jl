@@ -17,7 +17,7 @@ import RSLModels.Parameters: n
 
 export Interval,
     coverage,
-    coverage_approx,
+    coverage_rate_approx,
     dimensions,
     draw_interval,
     draw_intervals,
@@ -403,7 +403,7 @@ If no `rng` is provided, use the `Random.default_rng()`.
   Size of the scrambled Sobol' distributed sample from the input space to
   generate. If not a power of `2`, the next largest power of 2 is used (Sobol'
   sequence properties are fulfilled only for powers of 2). Note that `nsamples`
-  by default is smaller by a factor than what is used for `coverage_approx` to
+  by default is smaller by a factor than what is used for `coverage_rate_approx` to
   save some compute.
 - `remove_final_fully_overlapped`:
 - `x_min::T`:
@@ -778,21 +778,19 @@ function overlap_volume(
 end
 
 """
-    coverage(intervals; <keyword arguments>)
+    coverage_rate(intervals; <keyword arguments>)
 
-Compute the rate of space jointly covered by the given vector of
-intervals. Space extent to consider is defined by `x_min` and `x_max` keyword
-arguments.
+Compute the rate of space jointly covered by the given vector of intervals.
+Space extent to consider is defined by `x_min` and `x_max` keyword arguments.
 
 Note that this scales badly with the number of intervals to consider due to
 combinatorical explosion.
 """
-function coverage(
+function coverage_rate(
     intervals::AbstractVector{Interval{T}},
     x_min=xmin(Float32),
     x_max=xmax(Float32),
 ) where {T<:Number}
-    @warn "Think about whether we want to compute a rate for coverage instead of an absolute difference"
     dims = dimensions(intervals[1])
     K = length(intervals)
     vol_total = volume(dims; (; x_max, x_min)...)
@@ -807,15 +805,15 @@ function coverage(
         end
     end
 
-    return vol_total - vol_uncovered
+    return 1 - (vol_uncovered / vol_total)
 end
 
 """
-    coverage_approx([rng,] intervals; <keyword arguments>)
+    coverage_rate_approx([rng,] intervals; <keyword arguments>)
 
-Approximate `coverage` by generating `nsamples` samples from a scrambled (hence
-the RNG) Sobol' sequence, transforming them to the input space and checking how
-many are not in any of the given intervals.
+Approximate `coverage_rate` by generating `nsamples` samples from a scrambled
+(hence the RNG) Sobol' sequence, transforming them to the input space and
+checking how many are not in any of the given intervals.
 
 # Arguments
 
@@ -825,7 +823,7 @@ many are not in any of the given intervals.
 - `x_min::T`:
 - `x_max::T`:
 """
-function coverage_approx(
+function coverage_rate_approx(
     rng::AbstractRNG,
     intervals::AbstractVector{Interval{T}};
     # nsamples::Int=n(dimensions(intervals[1])),
@@ -836,15 +834,15 @@ function coverage_approx(
     dims = dimensions(intervals[1])
     # Sobol' sequence wants be of a length that is a power of 2.
     X = sobols(rng, dims; m=Int(ceil(log2(nsamples)))) .* (x_max - x_min)
-    return coverage_approx(intervals, X; (; x_min, x_max)...)
+    return coverage_rate_approx(intervals, X; (; x_min, x_max)...)
 end
-coverage_approx(intervals; kwargs...) =
-    coverage_approx(Random.default_rng(), intervals; kwargs...)
+coverage_rate_approx(intervals; kwargs...) =
+    coverage_rate_approx(Random.default_rng(), intervals; kwargs...)
 
 """
-    coverage_approx(intervals, X; <keyword arguments>)
+    coverage_rate_approx(intervals, X; <keyword arguments>)
 
-Like `coverage_approx(intervals)` but you can provide your own samples `X` to
+Like `coverage_rate_approx(intervals)` but you can provide your own samples `X` to
 use for computing approximate coverage.
 
 # Arguments
@@ -852,22 +850,22 @@ use for computing approximate coverage.
 - `x_min::T`:
 - `x_max::T`:
 """
-function coverage_approx(
+function coverage_rate_approx(
     intervals::AbstractVector{Interval{T}},
     X::AbstractMatrix{T};
     x_min::T=xmin(Float32),
     x_max::T=xmax(Float32),
 ) where {T<:Number}
     mm = elemof(X, intervals)
-    return coverage_approx(mm)
+    return coverage_rate_approx(mm)
 end
 
 """
-    coverage_approx(mm; <keyword arguments>)
+    coverage_rate_approx(mm; <keyword arguments>)
 
-Like `coverage_approx(intervals)` but you provide the matching matrix directly.
+Like `coverage_rate_approx(intervals)` but you provide the matching matrix directly.
 """
-function coverage_approx(mm::AbstractMatrix{Bool})
+function coverage_rate_approx(mm::AbstractMatrix{Bool})
     nsamples = size(mm, 1)
     return count(any(mm; dims=2)) / nsamples
 end
@@ -961,7 +959,7 @@ function overlap_rate_approx(
 end
 
 """
-    overlap_rate_approx(mm; <keyword arguments>)
+    overlap_rate_approx(mm)
 
 Like `overlap_rate_approx(intervals)` but you provide the matching matrix directly.
 """
