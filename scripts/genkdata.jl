@@ -30,6 +30,8 @@ process.
 - `--usemmap`: Whether to memory-map large arrays (X, y, matching matrices, …)
   to disk and save RAM that way.
 - `--seed`: Random seed to use for scrambling the Sobol' sequence.
+- `--index-start`: Inclusive!
+- `--index-end`: Inclusive!
 """
 @main function mysample(
     DXs::Int...;
@@ -37,6 +39,8 @@ process.
     usemmap::Bool=false,
     rates_coverage_min=rates_coverage_min,
     seed::Int=31,
+    index_start::Int=1,
+    index_end::Int=-1,
 )
     if isempty(DXs)
         println("No DXs given, using default $DXs_default …")
@@ -71,6 +75,20 @@ process.
         k in 1:length(confs[1])
     ]
 
+    # Choose the subset of configurations to run and prepare the file names to
+    # use accordingly.
+    idrand = join(rand(vec(['a':'z'; 'A':'Z'; '0':'9']), 4))
+    dtime = Dates.format(now(), "yyyy-mm-dd-HH-MM-SS-sss")
+    if index_end < 1
+        @info "Restricting this process to configs starting with $index_start …"
+        confs = confs[index_start:end]
+        fname = "$dtime-$idrand-kdata-seed$seed-$index_start.csv"
+    else
+        @info "Restricting this process to configs $index_start to $index_end …"
+        confs = confs[index_start:index_end]
+        fname = "$dtime-$idrand-kdata-seed$seed-$index_start-$index_end.csv"
+    end
+
     # Pattern from
     # https://github.com/timholy/ProgressMeter.jl/tree/master#tips-for-parallel-programming
     # (but fixed).
@@ -82,10 +100,7 @@ process.
     # name readable while decreasing the possibility of collisions in the
     # filename (Julia 1.9.3 does not support a `prefix` parameter for `mktemp`
     # but only for `mktempdir` and I want a .csv file during running already).
-    dtime = Dates.format(now(), "yyyy-mm-dd-HH-MM-SS-sss")
-    idrand = join(rand(vec(['a':'z'; 'A':'Z'; '0':'9']), 4))
-    fname_part = "$dtime-$idrand-kdata.csv.part"
-    fname = "$dtime-$idrand-kdata.csv"
+    fname_part = fname * ".part"
     fhandle = open(fname_part, "a")
     println("Opened $fname_part for writing …")
 
