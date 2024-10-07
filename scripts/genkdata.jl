@@ -42,6 +42,11 @@ process.
     index_start::Int=1,
     index_end::Int=-1,
 )
+    # This throws an error if the path does not exist so we don't need to
+    # perform checks ourselves.
+    dpath = "kdata"
+    mkpath(dpath)
+
     if isempty(DXs)
         println("No DXs given, using default $DXs_default …")
         DXs = DXs_default
@@ -100,9 +105,10 @@ process.
     # name readable while decreasing the possibility of collisions in the
     # filename (Julia 1.9.3 does not support a `prefix` parameter for `mktemp`
     # but only for `mktempdir` and I want a .csv file during running already).
-    fname_part = fname * ".part"
-    fhandle = open(fname_part, "a")
-    println("Opened $fname_part for writing …")
+    fpath = dpath * "/" * fname
+    fpath_part = fpath * ".part"
+    fhandle = open(fpath_part, "a")
+    println("Opened $fpath_part for writing …")
 
     @sync begin
         # The first task updates the progress bar and collects the results.
@@ -162,8 +168,8 @@ process.
 
     close(fhandle)
     try
-        mv(fname_part, fname)
-        println("Successfully moved $fname_part to $fname.")
+        mv(fpath_part, fpath)
+        println("Successfully moved $fpath_part to $fpath.")
     catch e
         if isa(e, ArgumentError)
             println(e)
