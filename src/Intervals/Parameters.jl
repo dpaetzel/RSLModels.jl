@@ -58,24 +58,24 @@ function hashpath(path)
     end
 end
 
-function readdata(fname; dropcensored=true, collapsemedian=false, verbosity=0)
-    df = if isfile(fname)
+function readdata(path; dropcensored=true, collapsemedian=false, verbosity=0)
+    df = if isfile(path)
         # Read the file into a DataFrame
-        out = DataFrame(CSV.File(fname; header=csv_header))
+        out = DataFrame(CSV.File(path; header=csv_header))
         if verbosity > 9
-            @info "Loaded CSV file $fname."
+            @info "Loaded CSV file $path."
         end
         out
-    elseif isdir(fname)
+    elseif isdir(path)
         combined_df = DataFrame()
 
-        fnames = readdir(fname)
+        fnames = readdir(path)
         if verbosity > 0
-            @info "Loading $(length(fnames)) CSV files from directory \"$fname\" …"
+            @info "Loading $(length(fnames)) CSV files from directory \"$path\" …"
         end
         @showprogress desc = "Loading CSVs …" enabled = verbosity > 9 for f in
                                                                           fnames
-            fpath = joinpath(fname, f)
+            fpath = joinpath(path, f)
             if isfile(fpath) && endswith(fpath, ".csv")
                 df = DataFrame(CSV.File(fpath; header=csv_header))
                 combined_df = vcat(combined_df, df)
@@ -83,7 +83,7 @@ function readdata(fname; dropcensored=true, collapsemedian=false, verbosity=0)
         end
 
         if verbosity > 0
-            @info "Loaded $(length(fnames)) CSV files from directory \"$fname\"."
+            @info "Loaded $(length(fnames)) CSV files from directory \"$path\"."
         end
         combined_df
     else
