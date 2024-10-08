@@ -41,10 +41,15 @@ process.
     seed::Int=31,
     index_start::Int=1,
     index_end::Int=-1,
+    name_run::String="",
 )
     # This throws an error if the path does not exist so we don't need to
     # perform checks ourselves.
-    dpath = "kdata"
+    dpath = if name_run == ""
+        "kdata"
+    else
+        "$(name_run)-kdata"
+    end
     mkpath(dpath)
 
     if isempty(DXs)

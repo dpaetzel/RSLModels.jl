@@ -32,6 +32,6 @@ end_index=$(((SLURM_ARRAY_TASK_ID + 1) * n_configs_per_task))
 procs=$((SLURM_CPUS_PER_TASK - 1))
 
 echo srun nix develop . --impure --command julia --procs=$procs --project=. scripts/genkdata.jl \
-    --n-iter=$n_iter --index-start=$start_index --index-end=$end_index
+    --n-iter=$n_iter --index-start=$start_index --index-end=$end_index --name-run=$SLURM_JOB_ID
 srun nix develop . --impure --command julia --procs=$procs --project=. scripts/genkdata.jl \
-    --n-iter=$n_iter --index-start=$start_index --index-end=$end_index
+    --n-iter=$n_iter --index-start=$start_index --index-end=$end_index --name-run=$SLURM_JOB_ID
