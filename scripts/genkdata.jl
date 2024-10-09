@@ -8,7 +8,7 @@ using ProgressMeter
 using RSLModels.Intervals
 using RSLModels.Utils
 
-DXs_default::Vector{Int} = [2, 3, 5, 8, 12]
+DXs_default::Vector{Int} = [2, 3, 5, 7, 10, 14]
 rates_coverage_min::Vector{Float32} = [0.5f0, 0.8f0]
 
 """
