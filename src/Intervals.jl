@@ -11,7 +11,7 @@ using Mmap
 using Random
 using StatsBase
 
-import LandscapeSimple: sobols
+import LandscapeSimple: sobols!
 
 import RSLModels.Parameters: n
 
@@ -423,14 +423,15 @@ function draw_intervals(
 ) where {T<:Number}
     X::Matrix{T} = if usemmap
         (path_X, io_X) = mktemp(tempdir())
-        X = mmap(io_X, Matrix{T}, (dims, nsamples))
-        error(
-            "mmap does not yet support the Sobol' sequence because sobol! does not exist yet",
-        )
-        # Note that we use in-place `rand!` here not only for performance
-        # reasons but also because this means that the RNG is in the same state
-        # after initializing `X` independent of whether we memory-map or not.
-        rand!(rng, X)
+        X = mmap(io_X, Matrix{T}, (dims, nextpow(2, nsamples)))
+
+        (path_bitarray, io_bitarray) = mktemp(tempdir())
+        # Default value used by Matoušek scrambling of Sobol' sequence.
+        pad = 32
+        bitarray = mmap(io_bitarray, Array{Int,3}, (pad, nsamples, dims))
+
+        sobols!(rng, X, bitarray)
+
         X .= X .* (x_max - x_min)
         # TODO Consider to reenable mmapping more than just X but consider the
         # difficulties
@@ -440,6 +441,8 @@ function draw_intervals(
         X
     end
 
+    # Note that `rng` will be in a different state after generating `X`
+    # depending on whether `usemmap` was used or not.
     out = draw_intervals(rng, X; (; x_min, x_max)..., kwargs...)
 
     # Not 100% sure whether this reassignment is necessary.
