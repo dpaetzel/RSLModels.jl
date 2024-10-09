@@ -11,7 +11,7 @@ using Mmap
 using Random
 using StatsBase
 
-import LandscapeSimple: sobols!
+import LandscapeSimple: sobols!, sobols
 
 import RSLModels.Parameters: n
 
