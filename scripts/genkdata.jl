@@ -8,7 +8,7 @@ using ProgressMeter
 using RSLModels.Intervals
 using RSLModels.Utils
 
-DXs_default::Vector{Int} = [2, 3, 5, 7, 10, 14]
+DXs_default::Vector{Int} = [2, 3, 5, 8, 13]
 rates_coverage_min::Vector{Float32} = [0.5f0, 0.8f0]
 
 """
@@ -157,7 +157,7 @@ process.
                     mean_beta=conf.mean_beta,
                     rate_var_beta=conf.rate_var_beta,
                     usemmap=usemmap,
-                    n_intervals_max=70,
+                    n_intervals_max=40,
                 )
 
                 # Trigger process bar update and result fetching.

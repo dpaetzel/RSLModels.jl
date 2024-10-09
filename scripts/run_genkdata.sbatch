@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #SBATCH --partition=cpu-prio
 #SBATCH --mem=30GB
-#SBATCH --cpus-per-task=5
+#SBATCH --cpus-per-task=6
 #SBATCH --time=2-00:00:00
 #SBATCH --array=0-127
 #SBATCH --output=output/%x-%A-%a.txt
