@@ -28,6 +28,13 @@
                 (ps: [ ps.matplotlib ps.mlflow ps.optuna ps.setuptools ]);
 
               languages.julia.enable = true;
+
+              enterShell = ''
+                exec fish --init-command="
+                  echo Installing trap to remove TMPDIR=$TMPDIR …
+                  trap 'rm -rf $TMPDIR' EXIT
+                "
+              '';
             }];
           };
           devShell.${system} = default;
