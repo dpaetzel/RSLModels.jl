@@ -15,6 +15,7 @@
 echo "SLURM_ARRAY_JOB_ID=${SLURM_ARRAY_JOB_ID}"
 echo "{SLURM_ARRAY_JOB_ID}_{SLURM_ARRAY_TASK_ID}=${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID}"
 echo "SLURM_JOB_ID=${SLURM_JOB_ID}"
+echo hostname=$(hostname)
 
 n_iter=$((128 * 8192))
 
@@ -32,7 +33,25 @@ start_index=$((SLURM_ARRAY_TASK_ID * n_configs_per_task + 1))
 end_index=$(((SLURM_ARRAY_TASK_ID + 1) * n_configs_per_task))
 procs=$((SLURM_CPUS_PER_TASK - 1))
 
-echo srun nix develop . --impure --command julia --procs=$procs --project=. scripts/genkdata.jl \
-    --n-iter=$n_iter --index-start=$start_index --index-end=$end_index --name-run=$SLURM_ARRAY_JOB_ID
-srun nix develop . --impure --command julia --procs=$procs --project=. scripts/genkdata.jl \
-    --n-iter=$n_iter --index-start=$start_index --index-end=$end_index --name-run=$SLURM_ARRAY_JOB_ID
+echo \
+srun \
+    nix develop --impure .#noninteractive \
+    --command bash -c "'
+echo Installing trap to remove TMPDIR=\$TMPDIR …
+trap 'echo Removing TMPDIR=\$TMPDIR … && rm -rf \$TMPDIR' EXIT
+trap 'echo Removing TMPDIR=\$TMPDIR … && rm -rf \$TMPDIR' TERM
+echo Starting Julia process …
+exec julia --procs=$procs --project=. scripts/genkdata.jl --n-iter=$n_iter --index-start=$start_index --index-end=$end_index --name-run=$SLURM_ARRAY_JOB_ID
+'"
+
+srun \
+    nix develop --impure .#noninteractive \
+    --command bash -c "
+echo Installing traps to remove TMPDIR=\$TMPDIR …
+trap 'echo Removing TMPDIR=\$TMPDIR … && rm -rf \$TMPDIR' EXIT
+trap 'echo Removing TMPDIR=\$TMPDIR … && rm -rf \$TMPDIR' TERM
+echo Starting Julia process …
+exec julia --procs=$procs --project=. scripts/genkdata.jl --n-iter=$n_iter --index-start=$start_index --index-end=$end_index --name-run=$SLURM_ARRAY_JOB_ID
+"
+
+# TODO --usemmap if too little RAM

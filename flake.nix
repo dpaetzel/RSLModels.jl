@@ -17,7 +17,7 @@
       devShells = forEachSystem (system:
         let pkgs = nixpkgs.legacyPackages.${system};
         in rec {
-          default = devenv.lib.mkShell {
+          interactive = devenv.lib.mkShell {
             inherit inputs pkgs;
             modules = [{
               # https://devenv.sh/reference/options/
@@ -32,12 +32,27 @@
               enterShell = ''
                 exec fish --init-command="
                   echo Installing trap to remove TMPDIR=$TMPDIR …
-                  trap 'rm -rf $TMPDIR' EXIT
+                  trap 'echo Removing TMPDIR=$TMPDIR … && rm -rf $TMPDIR' EXIT
                 "
               '';
             }];
           };
-          devShell.${system} = default;
+
+          noninteractive = devenv.lib.mkShell {
+            inherit inputs pkgs;
+            modules = [{
+              # https://devenv.sh/reference/options/
+              languages.python.enable = true;
+              languages.python.package =
+                # setuptools is required by mlflow, it seems.
+                pkgs.python310.withPackages
+                (ps: [ ps.matplotlib ps.mlflow ps.optuna ps.setuptools ]);
+
+              languages.julia.enable = true;
+            }];
+          };
+
+          devShell.${system} = interactive;
         });
     };
 }
