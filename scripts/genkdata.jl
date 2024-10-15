@@ -8,9 +8,6 @@ using ProgressMeter
 using RSLModels.Intervals
 using RSLModels.Utils
 
-DXs_default::Vector{Int} = [2, 3, 5, 8, 13]
-rates_coverage_min::Vector{Float32} = [0.5f0, 0.8f0]
-
 """
 Sample the condition set–drawing process many times and write statistics (most
 importantly, number of rules and coverage) to a CSV file (name generated based
@@ -33,11 +30,9 @@ process.
 - `--index-start`: Inclusive!
 - `--index-end`: Inclusive!
 """
-@main function mysample(
-    DXs::Int...;
+@main function mysample(;
     n_iter::Int=128,
     usemmap::Bool=false,
-    rates_coverage_min=rates_coverage_min,
     seed::Int=31,
     index_start::Int=1,
     index_end::Int=-1,
@@ -52,12 +47,10 @@ process.
     end
     mkpath(dpath)
 
-    if isempty(DXs)
-        println("No DXs given, using default $DXs_default …")
-        DXs = DXs_default
-    end
-
     @everywhere include((@__DIR__) * "/_genkdata.jl")
+
+    DXs = [2, 3, 5, 8, 13]
+    rates_coverage_min = [0.5f0, 0.8f0]
 
     iter =
         NamedTuple{(

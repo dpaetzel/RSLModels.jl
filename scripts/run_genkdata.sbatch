@@ -25,8 +25,9 @@ if (( $n_iter % $SLURM_ARRAY_TASK_COUNT != 0 )); then
     exit 1
 fi
 
-# How many configs to do in a job.
-n_configs_per_task=$((n_iter / SLURM_ARRAY_TASK_COUNT))
+# How many configs to do in a job. 10 is the number of DX/rate_coverage_min grid
+# points (5 x 2).
+n_configs_per_task=$((10 * n_iter / SLURM_ARRAY_TASK_COUNT))
 echo Will do $n_configs_per_task configs per Slurm task.
 
 start_index=$((SLURM_ARRAY_TASK_ID * n_configs_per_task + 1))
