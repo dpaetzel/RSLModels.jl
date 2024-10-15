@@ -98,7 +98,14 @@ function readdata(path; dropcensored=true, collapsemedian=false, verbosity=0)
     # having less trials than others. This could be done more elegantly but
     # fully serves our purpose for now.
     if dropcensored
+        nrow_before = nrow(df)
         df = df[df.rate_coverage .>= df.rate_coverage_min, :]
+        if verbosity > 0
+            @info "Dropped $(nrow_before - nrow(df)) data points due to " *
+                  "censoring, i.e. `rate_coverage` not achieving " *
+                  "`rate_coverage_min` (before: $nrow_before, after: " *
+                  "$(nrow(df)))."
+        end
     end
 
     if collapsemedian
