@@ -13,7 +13,7 @@ echo "${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID}"
 factor=8
 for i in $(seq $factor); do
     index=$(("$SLURM_ARRAY_TASK_ID" * $factor + $i))
-    echo Startung run with index $index
+    echo Starting run with index $index
     srun nix develop . --impure --command julia --project=. scripts/run_drawdgps.jl \
         --name-run "${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID}" \
         $index
