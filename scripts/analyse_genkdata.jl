@@ -16,6 +16,8 @@ using Tables
 AOG = AlgebraOfGraphics
 using RSLModels.Intervals.Parameters
 
+include("knndensity.jl")
+
 prettydict = Dict(
     :DX => raw"\mathcal{D}_\mathcal{X}",
     :rate_coverage_min => raw"r_{\text{cov min}}",
@@ -126,48 +128,57 @@ function analyse_genkdata(
     display(fig)
     println()
 
-    # For each combination of `DX`, `K` and `rate_coverage_min` (color) in the
-    # sample, show the distribution of the means of the Beta distribution.
-    fig = draw(
-        data(df_sel) *
-        mapping(
-            :mean_beta;
-            row=:K => nonnumeric,
-            col=:DX => nonnumeric,
-            color=:rate_coverage_min => nonnumeric,
-        ) *
-        AlgebraOfGraphics.density();
-        figure=(;
-            title=L"Distribution of the means of the Beta distribution \n for each combination of $\mathcal{D}_{\mathcal{X}}$, $K$ and `rate_coverage_min`"
-        ),
-    )
-    CairoMakie.save(dpath * "density_meanbeta.pdf", fig)
-    display(fig)
-    println()
-
-    # For each combination of `DX`, `K` and `rate_coverage_min` (color) in the
-    # sample, show the distribution of overlap rate.
-    fig = draw(
-        data(df_sel) *
-        mapping(
-            :rate_overlap;
-            row=:K => nonnumeric,
-            col=:DX => nonnumeric,
-            color=:rate_coverage_min => nonnumeric,
-        ) *
-        AlgebraOfGraphics.density();
-        figure=(;
-            title=L"Distribution of the overlap rates \n for each combination of $\mathcal{D}_{\mathcal{X}}$, $K$ and $r_{\min \text{coverage}}$"
-        ),
-    )
-    CairoMakie.save(dpath * "density_rate_overlap.pdf", fig)
-    display(fig)
-    println()
+    for rate_coverage_min in Float32.(unique(df.rate_coverage_min))
+        @info "Plotting for each combination `DX` in the sample " *
+              "(holding `rate_coverage_min=$rate_coverage_min` fixed and " *
+              "coloring according to `K`) the " *
+              "scatter plot of means of the beta and smin …"
+        fig = Figure(; size=(600, 400))
+        draw!(
+            fig[1, 1],
+            data(@chain df_sel begin
+                @subset :rate_coverage_min .== rate_coverage_min
+                # Only choose a part of the data for scatterplot.
+            end) *
+            mapping(
+                :mean_beta,
+                :spread_min;
+                row=:K => prettyval(:K),
+                col=:DX => prettyval(:DX),
+            ) *
+            AOG.visual(KNNDensity; marker='+', rpoints=0.1);
+            axis=(; xlabel=pretty(:mean_beta), ylabel=pretty(:spread_min)),
+        )
+        CairoMakie.save(
+            dpath * "KNNDensityMeanBetaSMin$(rate_coverage_min).pdf",
+            fig,
+        )
+    end
 
     for rate_coverage_min in Float32.(unique(df.rate_coverage_min))
-        # For the current value of `rate_coverage_min` and each combination of
-        # `DX` and `K` in the selection, show the joint distribution of the
-        # means of the Beta distribution and `spread_min`.
+        @info "Plotting for each combination of `DX` and `K` in the sample " *
+              "(holding `rate_coverage_min=$rate_coverage_min` fixed) the " *
+              "scatter plot of means of the beta and smin with density " *
+              "illustrated by color …"
+        fig = Figure(; size=(600, 400))
+        draw!(
+            fig[1, 1],
+            data(@chain df_sel begin
+                @subset :rate_coverage_min .== rate_coverage_min
+                # Only choose a part of the data for scatterplot.
+            end) *
+            mapping(
+                :mean_beta,
+                :spread_min;
+                col=:DX => nonnumeric,
+                color=:K => nonnumeric,
+            ) *
+            AOG.visual(Scatter; marker='+'),
+        )
+        CairoMakie.save(
+            dpath * "ScatterMeanBetaSMin_colorK_$(rate_coverage_min).pdf",
+            fig,
+        )
         fig = draw(
             data(@subset df_sel :rate_coverage_min .== rate_coverage_min) *
             mapping(
