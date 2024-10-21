@@ -523,7 +523,7 @@ function draw_intervals(
 
     intervals_final, M_final = if remove_final_fully_overlapped
         if verbosity >= 10
-            println("Removing fully overlapped intervals …")
+            @info "Removing fully overlapped intervals …"
         end
         # Note that we have to `hcat` `M_` because it is a vector of vectors.
         remove_fully_overlapped(intervals, X; matching_matrix=M_)
@@ -531,7 +531,7 @@ function draw_intervals(
         intervals, M_
     end
 
-    if rate_coverage < rate_coverage_min
+    if verbosity >= 10 && rate_coverage < rate_coverage_min
         @warn "draw_intervals: Maximum number of intervals " *
               "($n_intervals_max) exhausted and still " *
               "only covering $rate_coverage instead of the required " *
