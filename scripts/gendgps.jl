@@ -1,12 +1,92 @@
+# TODO Rename to gencondsets
+
+using Accessors
 using Comonicon
+using DataFrames
+using DataFramesMeta
 using Dates
 using Distributed
 using Distributions
 using LandscapeSimple
 using ProgressMeter
+using Random
+using Serialization
+using SHA
 
 using RSLModels.Intervals
 using RSLModels.Utils
+
+"""
+Defines when we can consider that we have sampled enough for some combination of
+`DX` and `rate_coverage_min`.
+
+Returns a pair of a Boolean (indicating whether we sampled enough) and a string
+information message meant to help with tracking progress.
+"""
+function sampledenough(df; n_iter_max=nothing)
+    if !isnothing(n_iter_max)
+        if nrow(df) >= n_iter_max
+            @warn "Sampled n_iter_max=$n_iter_max times but stopping " *
+                  "criteria may still not yet be fulfilled"
+            return true
+        end
+    end
+
+    # Never consider condsets that do not meet the coverage condition.
+    df = @subset df :rate_coverage .>= :rate_coverage_min
+
+    Ks = [1, 2, 4, 9, 20]
+
+    # Minimum number to generate for each `K` before doing any check (esp.
+    # important for the `rate_overlap` tail check).
+    countperk_cond = 30
+
+    # Tail check parameters.
+    tails = 0.05
+    countpertail_cond = 3
+
+    for K in Ks
+        df_ = @subset df :K .== K
+        if nrow(df_) < countperk_cond
+            return (
+                false,
+                "Missing $(countperk_cond - nrow(df_))/$countperk_cond " *
+                "samples for K=$K …",
+            )
+        end
+
+        # Quantile-based tail count of overlap rate (overlap is 0 if `K==1`,
+        # tail checks are thus not necessary in that case).
+        if K > 1
+            rates_overlap = df_.rate_overlap
+            quantlower = quantile(rates_overlap, tails)
+            quantupper = quantile(rates_overlap, 1 - tails)
+
+            count_lowertail = count(rates_overlap .<= quantlower)
+            count_uppertail = count(rates_overlap .>= quantupper)
+            if count_lowertail < countpertail_cond
+                return (
+                    false,
+                    "Missing " *
+                    "$(countpertail_cond - count_lowertail)/" *
+                    "$countpertail_cond " *
+                    "samples from the lower tail for K=$K …",
+                )
+            end
+            if count_uppertail < countpertail_cond
+                return (
+                    false,
+                    "Missing " *
+                    "$(countpertail_cond - count_uppertail)/$countpertail_cond " *
+                    "samples from the upper tail for K=$K …",
+                )
+            end
+        end
+    end
+
+    # Super ugly but at least it's type stable?
+    return (true, "")
+end
 
 """
 Sample the condition set–drawing process many times and write statistics (most
@@ -17,138 +97,148 @@ process.
 # Args
 
 - `DXs`: Input space dimensions to sample for.
+- `rate_coverage_min`: Minimum input space coverage rate to sample for.
 
 # Options
 
-- `--n-iter`: Minimum number of times to sample each combination of `DX` and
-  `rate_coverage_min` (the number of times we sample are always powers of two,
-  i.e. we use the smallest `m` such that `2^m ≥ n_iter`, i.e. `m =
-  Int(ceil(log2(n_iter)))`).
+- `--n-iter-max`: Maximum number of times to sample (i.e. stop after generating
+  this many samples even if the termination condition is not fulfilled yet).
 - `--usemmap`: Whether to memory-map large arrays (X, y, matching matrices, …)
   to disk and save RAM that way.
 - `--seed`: Random seed to use for scrambling the Sobol' sequence.
-- `--index-start`: Inclusive!
-- `--index-end`: Inclusive!
 """
-@main function mysample(;
-    n_iter::Int=128,
+@main function mysample(
+    DX::Int,
+    rate_coverage_min::Float32;
+    n_iter_max::Int=8192,
     usemmap::Bool=false,
     seed::Int=31,
-    index_start::Int=1,
-    index_end::Int=-1,
     name_run::String="",
 )
     # This throws an error if the path does not exist so we don't need to
     # perform checks ourselves.
     dpath = if name_run == ""
-        "kdata"
+        "dgps"
     else
-        "$(name_run)-kdata"
+        "$(name_run)-dgps"
     end
     mkpath(dpath)
+    mkpath("$dpath/condsets")
 
-    @everywhere include((@__DIR__) * "/_genkdata.jl")
+    seeds = rand(Random.Xoshiro(seed), 0:typemax(Int), n_iter_max)
 
-    DXs = [2, 3, 5, 8, 13]
-    rates_coverage_min = [0.5f0, 0.8f0]
+    @everywhere include((@__DIR__) * "/_gendgps.jl")
 
-    iter =
-        NamedTuple{(
-            :DX,
-            :rate_coverage_min,
-        )}.(collect(Iterators.product(DXs, rates_coverage_min)),)
-
-    hps_vary = (;
-        # Mean cannot be 0 or 1 because those are degenerate cases of the
-        # distribution.
-        mean_beta=mkscale_minmax(0.01f0, 0.99f0),
-        # Rate of the variance (possible range of variance values depends on the
-        # mean).
-        rate_var_beta=mkscale_minmax(0.0f0, 1.0f0),
-        spread_min=mkscale_minmax(0.0f0, 0.5f0),
-    )
-    rng = Random.Xoshiro(seed)
-    m = Int(ceil(log2(n_iter)))
-    confs =
-        [merge.(Ref(it), configurations(rng, hps_vary; m=m)) for it in iter]
-    # Extract vectors of configurations per object in `iter` to their own
-    # dimension.
-    confs = [
-        confs[i, j][k] for i in axes(confs, 1), j in axes(confs, 2),
-        k in 1:length(confs[1])
-    ]
-
-    # Choose the subset of configurations to run and prepare the file names to
-    # use accordingly.
+    # Prepare the file name for the summary file. Include a short random ID to
+    # keep the file name readable while decreasing the possibility of collisions
+    # in the filename (Julia 1.9.3 does not support a `prefix` parameter for
+    # `mktemp` but only for `mktempdir` and I want a .csv file during running
+    # already)
     idrand = join(rand(vec(['a':'z'; 'A':'Z'; '0':'9']), 4))
     dtime = Dates.format(now(), "yyyy-mm-dd-HH-MM-SS-sss")
-    if index_end < 1
-        @info "Restricting this process to configs starting with $index_start …"
-        confs = confs[index_start:end]
-        fname = "$dtime-$idrand-kdata-seed$seed-$index_start.csv"
-    else
-        @info "Restricting this process to configs $index_start to $index_end …"
-        confs = confs[index_start:index_end]
-        fname = "$dtime-$idrand-kdata-seed$seed-$index_start-$index_end.csv"
-    end
+    fname = "$dtime-$idrand-dgps-DX$DX-rcm$(rate_coverage_min)-seed$seed.csv"
 
     # Pattern from
     # https://github.com/timholy/ProgressMeter.jl/tree/master#tips-for-parallel-programming
     # (but fixed).
-    prog = Progress(length(confs))
+    prog = Progress(n_iter_max)
     channel = RemoteChannel(() -> Channel{Bool}())
     channel_out = RemoteChannel(() -> Channel{Any}())
+    # Note that we make this channel buffered such that we can put a value there
+    # and every worker only queries that value (without removing it).
+    channel_done = RemoteChannel(() -> Channel{Bool}(1))
 
-    # Open a file in append mode, include a short random ID to keep the file
-    # name readable while decreasing the possibility of collisions in the
-    # filename (Julia 1.9.3 does not support a `prefix` parameter for `mktemp`
-    # but only for `mktempdir` and I want a .csv file during running already).
+    # Open partial summary file in append mode.
     fpath = dpath * "/" * fname
     fpath_part = fpath * ".part"
     fhandle = open(fpath_part, "a")
-    println("Opened $fpath_part for writing …")
+    @info "Opened $fpath_part for writing …"
+
+    # Generate an empty `DataFrame` that mirrors the current state of the
+    # summary file.
+    df = DataFrame(;
+        DX=Int[],
+        rate_coverage_min=Float32[],
+        sha=String[],
+        rate_coverage=Float32[],
+        K=Int[],
+        volume_mean=Float32[],
+        volume_var=Float32[],
+        rate_overlap=Float32[],
+        mean_beta=Float32[],
+        rate_var_beta=Float32[],
+        spread_min=Float32[],
+        a=Float32[],
+        b=Float32[],
+    )
 
     @sync begin
         # The first task updates the progress bar and collects the results.
         @async while take!(channel)
             out = take!(channel_out)
 
-            line = join(
-                [
-                    out[:DX],
-                    out[:rate_coverage_min],
-                    out[:spread_min],
-                    out[:a],
-                    out[:b],
-                    out[:rate_coverage],
-                    out[:K],
-                    out[:volume_mean],
-                    out[:volume_var],
-                    out[:rate_overlap],
-                ],
-                ",",
-            )
+            (path, io) = mktemp()
+            serialize(io, out[:intervals])
+            # Gotta seek to start of file so that we can compute the SHA.
+            seek(io, 0)
+            sha = bytes2hex(SHA.sha256(io))
+            close(io)
+            # Sometimes, an already-existing condition set may be sampled again
+            # (resulting in the same SHAs). In that case, remove the
+            # just-created `.jls` file.
+            if !isfile("$dpath/condsets/$sha.jls")
+                mv(path, "$dpath/condsets/$sha.jls")
+            else
+                rm(path)
+            end
+
+            # Accessors are the best.
+            row = @insert (@delete out.intervals).sha = sha
+
+            # Push to in-memory summary `DataFrame`.
+            push!(df, row)
+
+            # Push to on-disk summary file.
+            line = join(row, ",")
             println(fhandle, line)
 
+            (isenough, msg) = sampledenough(df; n_iter_max=n_iter_max)
+            if isenough
+                # If we did not yet signal done, signal it. We can check whether
+                # we signalled already by invoking `isready` which checks
+                # whether the channel contains a value.
+                if !isready(channel_done)
+                    put!(channel_done, true)
+                end
+            end
             # Flush the file every 100th time or so.
             if rand() < 0.01
                 flush(fhandle)
             end
-
-            next!(prog)
+            next!(
+                prog;
+                showvalues=[
+                    ("Signalled stop", isready(channel_done)),
+                    ("Last message", msg),
+                ],
+            )
         end
 
         # The second task does the computation.
         @async begin
             # Note that we have to add a `@sync` here since otherwise the
             # `false` is written to the channel first.
-            @sync @distributed for conf in confs
+            @sync @distributed for seed_local in seeds
+                # Note that this is somewhat suboptimal because we always loop
+                # `n_iter_max` times even if we're done after a few iterations
+                # (in that case, the loop only contains this check).
+                if isready(channel_done)
+                    break
+                end
                 out = mysample1(
-                    conf.DX,
-                    conf.rate_coverage_min;
-                    spread_min=conf.spread_min,
-                    mean_beta=conf.mean_beta,
-                    rate_var_beta=conf.rate_var_beta,
+                    seed_local,
+                    DX,
+                    rate_coverage_min;
                     usemmap=usemmap,
                     n_intervals_max=40,
                 )
