@@ -1,4 +1,4 @@
-# This file is sent to all workers by genkdata.jl (which is itself a Comonicon
+# This file is sent to all workers by gendgps.jl (which is itself a Comonicon
 # CLI app and cannot be sent to all workers straightforwardly).
 using Distributions
 using Random
@@ -47,15 +47,13 @@ function mysample1(
     rng::AbstractRNG,
     DX,
     rate_coverage_min;
-    spread_min=rand(rng, Float32) / 2,
-    # Mean of the Beta distribution.
-    mean_beta=0.5f0,
-    # Rate of the Beta distribution variance (minimal/maximal values depend on
-    # the mean).
-    rate_var_beta=varfromrate(0.5f0, 0.5f0),
     usemmap=false,
     n_intervals_max=100,
 )
+    mean_beta = Float32(rand(rng, Uniform(0.01f0, 0.99f0)))
+    rate_var_beta = Float32(rand(rng, Uniform(0.0f0, 1.0f0)))
+    spread_min = Float32(rand(rng, Uniform(0.0f0, 0.5f0)))
+
     vardist = varfromrate(mean_beta, rate_var_beta)
     dist = fit_moments(Beta, mean_beta, vardist)
 
@@ -63,7 +61,7 @@ function mysample1(
         rng,
         DX;
         rate_coverage_min=rate_coverage_min,
-        params_spread=(a=dist.α, b=dist.β),
+        params_spread=(; a=dist.α, b=dist.β),
         spread_min=spread_min,
         usemmap=usemmap,
         n_intervals_max=n_intervals_max,
