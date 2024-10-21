@@ -127,7 +127,7 @@ process.
 
     seeds = rand(Random.Xoshiro(seed), 0:typemax(Int), n_iter_max)
 
-    @everywhere include((@__DIR__) * "/_gendgps.jl")
+    @everywhere include((@__DIR__) * "/_gencondsets.jl")
 
     # Prepare the file name for the summary file. Include a short random ID to
     # keep the file name readable while decreasing the possibility of collisions
