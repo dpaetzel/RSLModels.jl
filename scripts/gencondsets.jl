@@ -110,7 +110,7 @@ process.
 @main function mysample(
     DX::Int,
     rate_coverage_min::Float32;
-    n_iter_max::Int=8192,
+    n_iter_max::Int=2^20,
     usemmap::Bool=false,
     seed::Int=31,
     name_run::String="",
