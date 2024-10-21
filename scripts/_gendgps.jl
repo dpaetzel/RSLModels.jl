@@ -44,12 +44,13 @@ function varfromrate(μ, rate; varmin=1.0f-5)
 end
 
 function mysample1(
-    rng::AbstractRNG,
+    seed,
     DX,
     rate_coverage_min;
     usemmap=false,
     n_intervals_max=100,
 )
+    rng = Random.Xoshiro(seed)
     mean_beta = Float32(rand(rng, Uniform(0.01f0, 0.99f0)))
     rate_var_beta = Float32(rand(rng, Uniform(0.0f0, 1.0f0)))
     spread_min = Float32(rand(rng, Uniform(0.0f0, 0.5f0)))
