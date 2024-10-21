@@ -1,5 +1,3 @@
-# TODO Rename to gencondsets
-
 using Accessors
 using Comonicon
 using DataFrames
@@ -26,9 +24,11 @@ information message meant to help with tracking progress.
 function sampledenough(df; n_iter_max=nothing)
     if !isnothing(n_iter_max)
         if nrow(df) >= n_iter_max
-            @warn "Sampled n_iter_max=$n_iter_max times but stopping " *
-                  "criteria may still not yet be fulfilled"
-            return true
+            return (
+                true,
+                "Sampled n_iter_max=$n_iter_max times but stopping " *
+                "criteria may still not yet be fulfilled",
+            )
         end
     end
 
@@ -257,13 +257,11 @@ process.
     close(fhandle)
     try
         mv(fpath_part, fpath)
-        println("Successfully moved $fpath_part to $fpath.")
+        @info "Successfully moved $fpath_part to $fpath."
     catch e
         if isa(e, ArgumentError)
-            println(e)
-            println(
-                "Consider to simply rename the .part file to a not-yet-used name.",
-            )
+            @error e
+            @info "Consider to simply rename the .part file to a not-yet-used name."
         else
             rethrow(e)
         end
