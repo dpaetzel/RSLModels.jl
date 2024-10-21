@@ -72,18 +72,21 @@ function mysample1(
     K = length(intervals)
     volumes = volume.(intervals)
 
-    return Dict(
-        :DX => DX,
-        :rate_coverage_min => rate_coverage_min,
-        :spread_min => spread_min,
-        :a => dist.α,
-        :b => dist.β,
-        :rate_coverage => rate_coverage,
-        :K => K,
-        :volume_mean => mean(volumes),
-        :volume_var => var(volumes),
-        :rate_overlap => rate_overlap,
-        # TODO Consider to return rate_var_beta and mean_beta here as well
+    # Prefer Tuple over Dict because this keeps the order.
+    return (;
+        DX=DX,
+        rate_coverage_min=rate_coverage_min,
+        rate_coverage=rate_coverage,
+        K=K,
+        volume_mean=mean(volumes),
+        volume_var=var(volumes),
+        rate_overlap=rate_overlap,
+        mean_beta=mean_beta,
+        rate_var_beta=rate_var_beta,
+        spread_min=spread_min,
+        a=dist.α,
+        b=dist.β,
+        intervals=intervals,
     )
 end
 
