@@ -2,7 +2,7 @@
 
 julia_version = "1.10.4"
 manifest_format = "2.0"
-project_hash = "ee8abaa7bfba2f5c439fbbb75a41a4dc1a7125c3"
+project_hash = "366a6789fdb4c501902930724d7b100de21202ef"
 
 [[deps.ARFFFiles]]
 deps = ["CategoricalArrays", "Dates", "Parsers", "Tables"]
