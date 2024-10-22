@@ -18,6 +18,11 @@
         let
           pkgs = nixpkgs.legacyPackages.${system};
           mypython = pkgs.python311;
+          myjulia = (pkgs.julia.withPackages [
+              "Infiltrator"
+              "OhMyREPL"
+            ]
+          );
           # myr = pkgs.R;
           # This does not work.
           # pkgs.rWrapper.override {
@@ -32,6 +37,7 @@
               languages.python.package = mypython;
 
               languages.julia.enable = true;
+              languages.julia.package = myjulia;
 
               env = {
                 # Required for Julia's PyCall. Have to Pkg.build("PyCall")

@@ -3,6 +3,11 @@ now := `date +%s`
 # I'm even more paranoid since ThI'OnAFrIO (The Incident On A Friday In October).
 maxdel := "50"
 
+
+repl:
+    julia -L startup.jl --project=.
+
+
 clean target:
     # TODO Consider to switch this to a shebang recipe for less ugliness
     @# If more than {{maxdel}} files, ask for confirmation.
