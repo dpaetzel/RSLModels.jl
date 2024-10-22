@@ -1,0 +1,223 @@
+using AlgebraOfGraphics
+using CSV
+using CairoMakie
+using ColorSchemes
+using DataFrames
+using DataFramesMeta
+using Distributions
+using KittyTerminalImages
+using LaTeXStrings
+using Logging
+using ProgressMeter
+using ScientificTypes
+using Statistics
+using StatsBase
+using Tables
+
+AOG = AlgebraOfGraphics
+
+prettydict = Dict(
+    :DX => raw"\mathcal{D}_\mathcal{X}",
+    :rate_coverage_min => raw"r_{\text{cov min}}",
+    :K => raw"K",
+    :spread_min => raw"s_{\text{min}}",
+    :mean_beta => raw"\mu_s",
+    :rate_var_beta => raw"\rho_s",
+    :rate_overlap => raw"r_{\text{over}}",
+    :a => raw"\alpha_s",
+    :b => raw"\beta_s",
+)
+pretty(var) = L"%$(prettydict[var])"
+prettyval(var, val) = L"%$(prettydict[var]) = %$val"
+prettyval(var) = val -> L"%$(prettydict[var]) = %$val"
+
+# TODO Sync header and types automatedly with _gencondsets.jl/gencondsets.jl
+const csv_header::Vector{Symbol} = [
+    :DX,
+    :rate_coverage_min,
+    :rate_coverage,
+    :K,
+    :volume_mean,
+    :volume_var,
+    :rate_overlap,
+    :mean_beta,
+    :rate_var_beta,
+    :spread_min,
+    :a,
+    :b,
+    :sha,
+]
+const csv_types::Vector{Type} = [
+    Int,      # :DX,
+    Float32,  # :rate_coverage_min,
+    Float32,  # :rate_coverage,
+    Int,      # :K,
+    Float32,  # :volume_mean,
+    Float32,  # :volume_var,
+    Float32,  # :rate_overlap,
+    Float32,  # :mean_beta,
+    Float32,  # :rate_var_beta,
+    Float32,  # :spread_min,
+    Float32,  # :a,
+    Float32,  # :b,
+    String,   # :sha,
+]
+
+function readdata(path; dropcensored=true, verbosity=0)
+    df = if isfile(path)
+        # Read the file into a DataFrame
+        out = DataFrame(CSV.File(path; header=csv_header, types=csv_types))
+        if verbosity > 9
+            @info "Loaded CSV file $path."
+        end
+        out
+    elseif isdir(path)
+        combined_df = DataFrame()
+
+        fnames = readdir(path)
+        if verbosity > 0
+            @info "Loading $(length(fnames)) CSV files from directory \"$path\" …"
+        end
+        @showprogress desc = "Loading CSVs …" enabled = verbosity > 9 for f in
+                                                                          fnames
+            fpath = joinpath(path, f)
+            if isfile(fpath) && endswith(fpath, ".csv")
+                df = DataFrame(CSV.File(fpath; header=csv_header, types=csv_types))
+                combined_df = vcat(combined_df, df)
+            end
+        end
+
+        if verbosity > 0
+            @info "Loaded $(length(fnames)) CSV files from directory \"$path\"."
+        end
+        combined_df
+    else
+        error("readdata: Provided path is neither a file nor a directory: $path")
+    end
+
+    # When generating the data for this, we cancel trials at some number of
+    # rules to not waste time with configurations that we're not interested in.
+    # We can filter these based on whether the coverage condition is fulfilled
+    # (if we cancel early, the coverage condition is not yet fulfilled).
+    # Filtering these out may of course result in some of the configurations
+    # having less trials than others. This could be done more elegantly but
+    # fully serves our purpose for now.
+    if dropcensored
+        nrow_before = nrow(df)
+        df = df[df.rate_coverage .>= df.rate_coverage_min, :]
+        if verbosity > 0
+            @info "Dropped $(nrow_before - nrow(df)) data points due to " *
+                  "censoring, i.e. `rate_coverage` not achieving " *
+                  "`rate_coverage_min` (before: $nrow_before, after: " *
+                  "$(nrow(df)))."
+        end
+    end
+
+    return df
+end
+
+function analyse_gencondsets(
+    path,
+    Ks=[1, 2, 4, 9, 20];
+    dpath="plots/analyse_gencondsets/",
+)
+    set_theme!()
+    update_theme!(theme_latexfonts())
+    update_theme!(;
+        size=(600, 400),
+        # palette=(; colors=:seaborn_colorblind),
+        palette=(; color=reverse(ColorSchemes.seaborn_colorblind.colors)),
+        # https://docs.makie.org/stable/explanations/figure#Matching-figure-and-font-sizes-to-documents
+        pt_per_unit=1,
+        fontsize=12,
+    )
+
+    mkpath(dpath)
+
+    df = readdata(path; dropcensored=true, verbosity=1000)
+
+    @info "Loaded a sample of the joint distribution of (K, spread_min, " *
+          "alpha_s, beta_s). Sample has size $(nrow(df))."
+
+    @info "Discarding samples with too large K …"
+    @subset! df :K .<= maximum(Ks)
+    @info "$(nrow(df)) valid data points remain."
+
+    @info "Plotting for each combination of `DX` and `rate_coverage_min` in " *
+          "the sample the distribution over `K` …"
+    fig = Figure(; size=(600, 400))
+    draw!(
+        fig[1, 1],
+        data(df) *
+        mapping(;
+            col=:DX => prettyval(:DX),
+            row=:rate_coverage_min => prettyval(:rate_coverage_min),
+        ) *
+        mapping(:K) *
+        frequency();
+        # facet=(; linkyaxes=:none),
+        axis=(;
+            ylabel=L"Count ($\times 10000$)",
+            xlabel=pretty(:K),
+            xticks=[1, 5:5:maximum(Ks)...],
+            yticks=((1:6) .* 10000, string.(1:6)),
+        ),
+    )
+    CairoMakie.save(dpath * "FrequencyK.pdf", fig)
+    display(fig)
+    println()
+
+    @info "Restricting sample to `K`s of interest …"
+    df_sel = @subset df :K .∈ Ref(Ks)
+    @info "$(nrow(df_sel)) points remain in total."
+
+    @info "Plotting for each combination of `DX` and `rate_coverage_min` in the " *
+          "sample the number of samples we have for each `K` of interest …"
+    fig = draw(
+        data(df_sel) *
+        mapping(;
+            col=:DX => prettyval(:DX),
+            row=:rate_coverage_min => prettyval(:rate_coverage_min),
+        ) *
+        mapping(:K => nonnumeric) *
+        frequency();
+        axis=(;
+            ylabel=L"Count ($\times 10000$)",
+            xlabel=pretty(:K),
+            yticks=((1:6) .* 10000, string.(1:6)),
+        ),
+    )
+    CairoMakie.save(dpath * "FrequencyKSel.pdf", fig)
+    display(fig)
+    println()
+
+    @info "Plotting for each combination of `DX`, `K` and " *
+          "`rate_coverage_min` distribution statistics of overlap"
+    fig = draw(
+        data(@chain df_sel begin
+            # Overlap for condition sets of size 1 is always 0.
+            @subset :K .> 1
+        end) *
+        mapping(;
+            col=:DX => prettyval(:DX),
+            row=:rate_coverage_min => prettyval(:rate_coverage_min),
+            # color=:rate_coverage_min => prettyval(:rate_coverage_min),
+        ) *
+        mapping(:K => string, :rate_overlap) *
+        visual(BoxPlot; whiskerwidth=0.5, marker='+');
+        axis=(;
+            ylabel=pretty(:rate_overlap),
+            xlabel=pretty(:K),
+            # xticks=Ks,
+            # limits=((0, 1), nothing),
+            # yticks=((1:6) .* 10000, string.(1:6)),
+        ),
+    )
+    CairoMakie.save(dpath * "BoxPlotRateOverlap.pdf", fig)
+    display(fig)
+    println()
+
+    Main.@infiltrate
+
+    return nothing
+end
