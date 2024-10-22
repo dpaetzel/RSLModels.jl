@@ -194,24 +194,15 @@ function analyse_gencondsets(
     @info "Plotting for each combination of `DX`, `K` and " *
           "`rate_coverage_min` distribution statistics of overlap"
     fig = draw(
-        data(@chain df_sel begin
-            # Overlap for condition sets of size 1 is always 0.
-            @subset :K .> 1
-        end) *
+        # Overlap for condition sets of size 1 is always 0.
+        data(@subset df_sel :K .> 1) *
         mapping(;
             col=:DX => prettyval(:DX),
             row=:rate_coverage_min => prettyval(:rate_coverage_min),
-            # color=:rate_coverage_min => prettyval(:rate_coverage_min),
         ) *
         mapping(:K => string, :rate_overlap) *
         visual(BoxPlot; whiskerwidth=0.5, marker='+');
-        axis=(;
-            ylabel=pretty(:rate_overlap),
-            xlabel=pretty(:K),
-            # xticks=Ks,
-            # limits=((0, 1), nothing),
-            # yticks=((1:6) .* 10000, string.(1:6)),
-        ),
+        axis=(; ylabel=pretty(:rate_overlap), xlabel=pretty(:K)),
     )
     CairoMakie.save(dpath * "BoxPlotRateOverlap.pdf", fig)
     display(fig)
