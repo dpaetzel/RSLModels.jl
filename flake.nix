@@ -18,9 +18,11 @@
         let
           pkgs = nixpkgs.legacyPackages.${system};
           mypython = pkgs.python311;
+          # It seems that I have to start Julia twice after changing stuff here?
           myjulia = (pkgs.julia.withPackages [
               "Infiltrator"
               "OhMyREPL"
+              "Revise"
             ]
           );
           # myr = pkgs.R;
