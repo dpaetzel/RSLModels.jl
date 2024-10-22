@@ -59,12 +59,15 @@
                 # setuptools is required by mlflow, it seems.
               ] ++ (with mypython.pkgs; [ mlflow setuptools ]);
 
-              enterShell = ''
-                exec fish --init-command="
-                  echo Installing trap to remove TMPDIR=$TMPDIR …
-                  trap 'echo Removing TMPDIR=$TMPDIR … && rm -rf $TMPDIR' EXIT
-                "
-              '';
+              # This breaks direnv.
+              # enterShell = ''
+              #   exec fish --init-command="
+              #       if test (hostname) = oc222
+              #           echo Installing trap to remove TMPDIR=$TMPDIR …
+              #           trap 'echo Removing TMPDIR=$TMPDIR … && rm -rf $TMPDIR' EXIT
+              #       end
+              #   "
+              # '';
             }];
           };
 
@@ -99,7 +102,7 @@
             }];
           };
 
-          devShell.${system} = interactive;
+          default = interactive;
         });
     };
 }
