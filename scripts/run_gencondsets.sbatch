@@ -4,7 +4,7 @@
 #SBATCH --mem-per-cpu=8G
 #SBATCH --cpus-per-task=14
 #SBATCH --time=2-00:00:00
-#SBATCH --array=0-9
+#SBATCH --array=0-11
 #SBATCH --output=output/%x-%A-%a.txt
 
 
@@ -29,7 +29,8 @@ echo "SLURM_JOB_ID=${SLURM_JOB_ID}"
 echo hostname=$(hostname)
 
 
-# Define the configurations.
+# Define the configurations. Recall that you have to adjust the Slurm array
+# definition above if you change this.
 DXs=(2 3 5 7 10 14)
 rcms=(0.5 0.8)
 
