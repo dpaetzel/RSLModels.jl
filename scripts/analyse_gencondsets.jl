@@ -16,6 +16,8 @@ using Tables
 
 AOG = AlgebraOfGraphics
 
+include("gencondsetscriterion.jl")
+
 prettydict = Dict(
     :DX => raw"\mathcal{D}_\mathcal{X}",
     :rate_coverage_min => raw"r_{\text{cov min}}",
@@ -157,10 +159,16 @@ function analyse_gencondsets(
         frequency();
         # facet=(; linkyaxes=:none),
         axis=(;
-            ylabel=L"Count ($\times 10000$)",
+              limits = (nothing, (0, 4000)),
+              # yscale=log10,
+            # ylabel="Count",
+            # ylabel=L"Count ($\times 2000$)",
+            ylabel="Count",
             xlabel=pretty(:K),
-            xticks=[1, 5:5:maximum(Ks)...],
-            yticks=((1:6) .* 10000, string.(1:6)),
+            # xticks=[1, 5:5:maximum(Ks)...],
+            xticks=[1, 10, 20],
+            # yticks=((1:6) .* 2000, string.(1:6)),
+            yticks=1000:1000:4000,
         ),
     )
     CairoMakie.save(dpath * "FrequencyK.pdf", fig)
@@ -181,10 +189,13 @@ function analyse_gencondsets(
         ) *
         mapping(:K => nonnumeric) *
         frequency();
+        facet=(; linkyaxes=:none),
         axis=(;
-            ylabel=L"Count ($\times 10000$)",
+              # yscale=x -> x/10,
+              # limits = (nothing, (0, 4000)),
+            # yticks=1000:1000:4000,
+            ylabel="Count",
             xlabel=pretty(:K),
-            yticks=((1:6) .* 10000, string.(1:6)),
         ),
     )
     CairoMakie.save(dpath * "FrequencyKSel.pdf", fig)
@@ -207,6 +218,15 @@ function analyse_gencondsets(
     CairoMakie.save(dpath * "BoxPlotRateOverlap.pdf", fig)
     display(fig)
     println()
+
+    @info "Checking whether sampled enough for each combination …"
+    println(
+        @chain df_sel begin
+            @by [:DX, :rate_coverage_min] begin
+                :sampledenough = sampledenough(DataFrame(AsTable(All())))
+            end
+        end)
+
 
     Main.@infiltrate
 
