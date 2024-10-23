@@ -18,18 +18,8 @@
         let
           pkgs = nixpkgs.legacyPackages.${system};
           mypython = pkgs.python311;
-          # It seems that I have to start Julia twice after changing stuff here?
-          myjulia = (pkgs.julia.withPackages [
-              "Infiltrator"
-              "OhMyREPL"
-              "Revise"
-            ]
-          );
-          # myr = pkgs.R;
-          # This does not work.
-          # pkgs.rWrapper.override {
-          #   packages = with pkgs.rPackages; [ ks ];
-          # };
+          # Julia 1.11 seems to have regressions.
+          myjulia = pkgs.julia_110-bin;
         in rec {
           interactive = devenv.lib.mkShell {
             inherit inputs pkgs;
