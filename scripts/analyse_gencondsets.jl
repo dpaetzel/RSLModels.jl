@@ -147,28 +147,27 @@ function analyse_gencondsets(
 
     @info "Plotting for each combination of `DX` and `rate_coverage_min` in " *
           "the sample the distribution over `K` …"
+    df_counts = @chain df begin
+        @by [:DX, :rate_coverage_min, :K] begin
+            :count = nrow(AsTable(All()))
+        end
+        @orderby :K
+    end
     fig = Figure(; size=(600, 400))
     draw!(
         fig[1, 1],
-        data(df) *
+        data(df_counts) *
         mapping(;
             col=:DX => prettyval(:DX),
             row=:rate_coverage_min => prettyval(:rate_coverage_min),
         ) *
-        mapping(:K) *
-        frequency();
-        # facet=(; linkyaxes=:none),
+        mapping(:K, :count => log10) *
+        visual(BarPlot);
         axis=(;
-              limits = (nothing, (0, 4000)),
-              # yscale=log10,
-            # ylabel="Count",
-            # ylabel=L"Count ($\times 2000$)",
-            ylabel="Count",
+            ylabel=L"Count",
+            yticks=(log10.(10 .^ (1:4)), string.(10 .^ (1:4))),
             xlabel=pretty(:K),
-            # xticks=[1, 5:5:maximum(Ks)...],
             xticks=[1, 10, 20],
-            # yticks=((1:6) .* 2000, string.(1:6)),
-            yticks=1000:1000:4000,
         ),
     )
     CairoMakie.save(dpath * "FrequencyK.pdf", fig)
@@ -181,21 +180,25 @@ function analyse_gencondsets(
 
     @info "Plotting for each combination of `DX` and `rate_coverage_min` in the " *
           "sample the number of samples we have for each `K` of interest …"
-    fig = draw(
-        data(df_sel) *
+    df_sel_counts = @chain df_sel begin
+        @by [:DX, :rate_coverage_min, :K] begin
+            :count = nrow(AsTable(All()))
+        end
+        @orderby :K
+    end
+    fig = Figure(; size=(600, 400))
+    draw!(
+        fig[1, 1],
+        data(df_sel_counts) *
         mapping(;
             col=:DX => prettyval(:DX),
             row=:rate_coverage_min => prettyval(:rate_coverage_min),
         ) *
-        mapping(:K => nonnumeric) *
-        frequency();
-        facet=(; linkyaxes=:none),
+        mapping(:K => string, :count => log10) *
+        visual(BarPlot);
         axis=(;
-              # yscale=x -> x/10,
-              # limits = (nothing, (0, 4000)),
-            # yticks=1000:1000:4000,
-            ylabel="Count",
-            xlabel=pretty(:K),
+            ylabel=L"Count",
+            yticks=(log10.(10 .^ (1:4)), string.(10 .^ (1:4))),
         ),
     )
     CairoMakie.save(dpath * "FrequencyKSel.pdf", fig)
