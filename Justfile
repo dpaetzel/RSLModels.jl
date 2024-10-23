@@ -5,8 +5,8 @@ maxdel := "50"
 
 
 repl:
-    # Interestingly, I need to provide `--interactive` when I provide `-L startup.jl`
-    julia -L startup.jl --project=. --interactive
+    @# Interestingly, I need to provide `--interactive` when I provide `-L startup.jl`
+    julia --startup-file=no -L startup.jl --project=. --interactive
 
 
 clean target:
