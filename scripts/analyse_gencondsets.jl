@@ -28,6 +28,9 @@ prettydict = Dict(
     :rate_overlap => raw"r_{\text{over}}",
     :a => raw"\alpha_s",
     :b => raw"\beta_s",
+    :mean_spread => raw"s_{\text{min}} + \mu_s",
+    :volume_mean => raw"\overline{V}",
+    :rate_coverage => raw"r_{\text{cov}}",
 )
 pretty(var) = L"%$(prettydict[var])"
 prettyval(var, val) = L"%$(prettydict[var]) = %$val"
@@ -82,6 +85,7 @@ function readdata(path; dropcensored=true, verbosity=0)
         end
         @showprogress desc = "Loading CSVs …" enabled = verbosity > 9 for f in
                                                                           fnames
+
             fpath = joinpath(path, f)
             if isfile(fpath) && endswith(fpath, ".csv")
                 df = DataFrame(CSV.File(fpath; header=csv_header, types=csv_types))
