@@ -1,8 +1,14 @@
 {
   inputs = {
-    nixpkgs.url = "github:dpaetzel/nixpkgs/dpaetzel/nixos-config";
+    nixpkgs.url =
+      # "github:dpaetzel/nixpkgs/dpaetzel/nixos-config";
+      "github:dpaetzel/nixpkgs/update-clipmenu";
+    overlays.url = "github:dpaetzel/overlays/master";
+    overlays.inputs.nixpkgs.follows = "nixpkgs";
     systems.url = "github:nix-systems/default";
+    systems.inputs.nixpkgs.follows = "nixpkgs";
     devenv.url = "github:cachix/devenv";
+    devenv.inputs.nixpkgs.follows = "nixpkgs";
   };
 
   nixConfig = {
@@ -11,30 +17,32 @@
     extra-substituters = "https://devenv.cachix.org";
   };
 
-  outputs = { self, nixpkgs, devenv, systems, ... }@inputs:
+  outputs = { self, nixpkgs, overlays, devenv, systems, ... }@inputs:
     let forEachSystem = nixpkgs.lib.genAttrs (import systems);
     in {
       devShells = forEachSystem (system:
         let
-          pkgs = nixpkgs.legacyPackages.${system};
-          mypython = pkgs.python311;
-          # Julia 1.11 seems to have regressions.
-          myjulia = pkgs.julia_110-bin;
+          pkgs = import nixpkgs {
+            inherit system;
+            overlays = [
+              overlays.overlays.mydefaults
+            ];
+          };
         in rec {
           interactive = devenv.lib.mkShell {
             inherit inputs pkgs;
             modules = [{
               # https://devenv.sh/reference/options/
               languages.python.enable = true;
-              languages.python.package = mypython;
+              languages.python.package = pkgs.mypython;
 
               languages.julia.enable = true;
-              languages.julia.package = myjulia;
+              languages.julia.package = pkgs.myjulia;
 
               env = {
                 # Required for Julia's PyCall. Have to Pkg.build("PyCall")
                 # whenever this is changed!
-                "PYTHON" = "${mypython}/bin/python";
+                "PYTHON" = "${pkgs.mypython}/bin/python";
               };
 
               packages = [
@@ -49,7 +57,7 @@
                 # `mypthon.withPackages` rn.
                 #
                 # setuptools is required by mlflow, it seems.
-              ] ++ (with mypython.pkgs; [ mlflow setuptools ]);
+              ] ++ (with pkgs.mypython.pkgs; [ mlflow setuptools ]);
 
               # This breaks direnv.
               # enterShell = ''
@@ -68,14 +76,15 @@
             modules = [{
               # https://devenv.sh/reference/options/
               languages.python.enable = true;
-              languages.python.package = mypython;
+              languages.python.package = pkgs.mypython;
 
               languages.julia.enable = true;
+              languages.julia.package = pkgs.myjulia;
 
               env = {
                 # Required for Julia's PyCall. Have to Pkg.build("PyCall")
                 # whenever this is changed!
-                "PYTHON" = "${mypython}/bin/python";
+                "PYTHON" = "${pkgs.mypython}/bin/python";
               };
 
               packages = [
@@ -90,7 +99,7 @@
                 # `mypthon.withPackages` rn.
                 #
                 # setuptools is required by mlflow, it seems.
-              ] ++ (with mypython.pkgs; [ mlflow setuptools ]);
+              ] ++ (with pkgs.mypython.pkgs; [ mlflow setuptools ]);
             }];
           };
 

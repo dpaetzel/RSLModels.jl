@@ -71,7 +71,9 @@
         "cachix": "cachix",
         "flake-compat": "flake-compat_2",
         "nix": "nix_3",
-        "nixpkgs": "nixpkgs_3",
+        "nixpkgs": [
+          "nixpkgs"
+        ],
         "pre-commit-hooks": "pre-commit-hooks_2"
       },
       "locked": {
@@ -263,6 +265,39 @@
       "original": {
         "owner": "hercules-ci",
         "repo": "gitignore.nix",
+        "type": "github"
+      }
+    },
+    "kerasTunerSrc": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1636132191,
+        "narHash": "sha256-DOMAz7Yjb3vfKYqjnhJZYhV1hrTgeOzkHc48XHUNrmM=",
+        "owner": "keras-team",
+        "repo": "keras-tuner",
+        "rev": "4146d8e3182df6c4ce928e853a7b3c977ab00034",
+        "type": "github"
+      },
+      "original": {
+        "owner": "keras-team",
+        "ref": "1.1.0",
+        "repo": "keras-tuner",
+        "type": "github"
+      }
+    },
+    "ktLegacySrc": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1681342857,
+        "narHash": "sha256-kuyQzuiCLWd2SNwSv/U5yJR3+hM2pfYX0B5tUzfdwFk=",
+        "owner": "haifeng-jin",
+        "repo": "kt-legacy",
+        "rev": "24ee09049fc73bb6d1933f17bf853f4e0ca948c6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "haifeng-jin",
+        "repo": "kt-legacy",
         "type": "github"
       }
     },
@@ -509,33 +544,37 @@
     },
     "nixpkgs_3": {
       "locked": {
-        "lastModified": 1716977621,
-        "narHash": "sha256-Q1UQzYcMJH4RscmpTkjlgqQDX5yi1tZL0O345Ri6vXQ=",
-        "owner": "cachix",
-        "repo": "devenv-nixpkgs",
-        "rev": "4267e705586473d3e5c8d50299e71503f16a6fb6",
+        "lastModified": 1728927814,
+        "narHash": "sha256-adkLknNh96Yj2w6R37rsF6IgX14TqybLmGcmAf1AxmE=",
+        "owner": "dpaetzel",
+        "repo": "nixpkgs",
+        "rev": "f395c1507b16fc128edb49e228815741405820ae",
         "type": "github"
       },
       "original": {
-        "owner": "cachix",
-        "ref": "rolling",
-        "repo": "devenv-nixpkgs",
+        "owner": "dpaetzel",
+        "ref": "update-clipmenu",
+        "repo": "nixpkgs",
         "type": "github"
       }
     },
-    "nixpkgs_4": {
+    "overlays": {
+      "inputs": {
+        "kerasTunerSrc": "kerasTunerSrc",
+        "ktLegacySrc": "ktLegacySrc"
+      },
       "locked": {
-        "lastModified": 1718895438,
-        "narHash": "sha256-k3JqJrkdoYwE3fHE6xGDY676AYmyh4U2Zw+0Bwe5DLU=",
+        "lastModified": 1730279895,
+        "narHash": "sha256-AVmQ3wNhMsDIoLzXE16On+OZQ5hOd+Zx5NcWsoSRPr4=",
         "owner": "dpaetzel",
-        "repo": "nixpkgs",
-        "rev": "d603719ec6e294f034936c0d0dc06f689d91b6c3",
+        "repo": "overlays",
+        "rev": "6af48ca67dcc4abd7ee5592592b358df96fa0497",
         "type": "github"
       },
       "original": {
         "owner": "dpaetzel",
-        "ref": "dpaetzel/nixos-config",
-        "repo": "nixpkgs",
+        "ref": "master",
+        "repo": "overlays",
         "type": "github"
       }
     },
@@ -632,7 +671,8 @@
     "root": {
       "inputs": {
         "devenv": "devenv",
-        "nixpkgs": "nixpkgs_4",
+        "nixpkgs": "nixpkgs_3",
+        "overlays": "overlays",
         "systems": "systems_2"
       }
     },
