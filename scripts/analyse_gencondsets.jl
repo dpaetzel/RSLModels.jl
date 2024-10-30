@@ -420,7 +420,73 @@ function analyse_gencondsets(
                 length(unique(df_sel.K)) *
                 nsample
 
-    Main.@infiltrate
+        @info "Plotting $i'th selected condition sets' overlap and mean volumes …"
+        fig = Figure()
+        axs = draw!(
+            fig[1, 1],
+            # Overlap for condition sets of size 1 is always 0.
+            data(@subset df_sel_final :K .> 1) *
+            mapping(;
+                col=:DX => prettyval(:DX),
+                row=:rate_coverage_min => prettyval(:rate_coverage_min),
+            ) *
+            mapping(
+                :volume_mean,
+                :rate_overlap;
+                color=:K => prettyval(:K) => "",
+                marker=:K => prettyval(:K) => "",
+            ) *
+            visual(Scatter),
+            scales(; Marker=(; palette=['×', '▫', '+', '▵']));
+            axis=(;
+                xlabel=pretty(:volume_mean),
+                ylabel=pretty(:rate_overlap),
+                limits=((0, 1), (0, 1)),
+                yticks=([0, 0.5, 1], ["0", "", "1"]),
+                xticks=([0, 0.5, 1], ["0", "", "1"]),
+            ),
+        )
+        # titlevisible=false is ignored, we map :K => prettyval(:K) => "" above
+        # to get rid of the superfluous legend title.
+        legend!(fig[2, 1], axs; orientation=:horizontal)
+        CairoMakie.save(dpath * "ScatterVolumeMeanRateOverlap$i.pdf", fig)
+        display(fig)
+        println()
+    end
+    @info "The sets of condition sets differ visually in terms of overlap and mean volume."
+
+    @info "Plotting selected condition sets' overlap and mean volumes …"
+    fig = Figure()
+    axs = draw!(
+        fig[1, 1],
+        # Overlap for condition sets of size 1 is always 0.
+        data(@subset df_sel_final :K .> 1) *
+        mapping(;
+            col=:DX => prettyval(:DX),
+            row=:rate_coverage_min => prettyval(:rate_coverage_min),
+        ) *
+        mapping(
+            :rate_coverage,
+            :rate_overlap;
+            color=:K => prettyval(:K) => "",
+            marker=:K => prettyval(:K) => "",
+        ) *
+        visual(Scatter),
+        scales(; Marker=(; palette=['×', '▫', '+', '▵']));
+        axis=(;
+            xlabel=pretty(:rate_coverage),
+            ylabel=pretty(:rate_overlap),
+            limits=((0, 1), (0, 1)),
+            yticks=([0, 0.5, 1], ["0", "", "1"]),
+            xticks=([0, 0.5, 1], ["0", "", "1"]),
+        ),
+    )
+    # titlevisible=false is ignored, we map :K => prettyval(:K) => "" above
+    # to get rid of the superfluous legend title.
+    legend!(fig[2, 1], axs; orientation=:horizontal)
+    CairoMakie.save(dpath * "ScatterRateCoverageRateOverlap.pdf", fig)
+    display(fig)
+    println()
 
     return nothing
 end
