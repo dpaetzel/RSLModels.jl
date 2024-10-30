@@ -10,14 +10,95 @@ using LaTeXStrings
 using Logging
 using ProgressMeter
 using ScientificTypes
+using Serialization
 using Statistics
 using StatsBase
 using Tables
+
+# Required for deserialization.
+using RSLModels.Intervals
 
 AOG = AlgebraOfGraphics
 
 include("gencondsetscriterion.jl")
 include("knndensity.jl")
+
+"""
+Returns `i` if `bounds[i] <= x < bounds[i+1]`.
+
+Assumes that `x` lies in at least one of the intervals (can be ensured by having
+`bounds_data[begin] == -Inf` and `bounds_data[end] == Inf`).
+
+Assumes that bounds has an integer index.
+"""
+function range_index(x, bounds)
+    for i in 1:(length(bounds)-1)
+        if bounds[i] <= x < bounds[i + 1]
+            return i
+        end
+    end
+    return error("`x=$x` not in any of the bounds=$bounds")
+end
+
+"""
+Assumes that `df` is sensible (e.g. already homogeneous wrt `DX`,
+`rate_coverage_min`, `K`). Apply this to a suitable `SubDataFrame`.
+"""
+function sample_quantiles_evenly(rng, df, column; nsample=5, nqranges=nsample)
+    if nrow(df) <= nsample
+        return df
+    end
+
+    # We have `nqranges` quantile ranges and `nqranges-1` bounds between them.
+    qstep = 1 / nqranges
+    # These are the inner bounds in data space. The intervals/ranges are `[-Inf,
+    # bounds_data[1]), [bounds_data[1], bounds_data[2]), …, [bounds_data[end],
+    # Inf)`.
+    bounds_data = quantile.(Ref(df[:, column]), qstep:qstep:(1-qstep))
+    # bounds_data = quantile.(Ref(zeros(20)), qstep:qstep:(1-qstep))
+    prepend!(bounds_data, -Inf)
+    append!(bounds_data, Inf)
+
+    df_ = @chain df begin
+        # Create a column holding the index of the quantile.
+        @transform :idx_quantile = range_index.($column, Ref(bounds_data))
+    end
+
+    # Create a sampling schedule.
+    #
+    # The indices of quantile ranges that contain at least one value.
+    idxs_nonempty_qrange = unique(df_[:, :idx_quantile])
+    n_nonempty_qranges = length(idxs_nonempty_qrange)
+    # Create an empty sampling schedule.
+    per_qrange = zeros(Int, 1:nqranges)
+    # Assign an even amount of sampling to each nonempty quantial range.
+    per_qrange[idxs_nonempty_qrange] =
+        repeat([div(nsample, n_nonempty_qranges)], n_nonempty_qranges)
+    # Check how many more should be sampled.
+    unassigned = nsample % n_nonempty_qranges
+    if unassigned != 0
+        # Sample indices of nonempty quantile ranges for the unassigned ones.
+        idx_per_qranges_additional =
+            sample(rng, idxs_nonempty_qrange, unassigned; replace=false)
+        per_qrange[idx_per_qranges_additional] .+= 1
+    end
+    per_qrange
+
+    df__ = @chain df_ begin
+        @groupby :idx_quantile
+        combine(_; keepkeys=false) do sdf
+            # @show first(sdf.idx_quantile)
+            n = per_qrange[first(sdf.idx_quantile)]
+            # @show n
+            return sample(rng, eachrow(sdf), n; replace=false)
+        end
+    end
+
+    # Ugly af but no time to make this nicer rn.
+    df__ = DataFrame(df__.x1)
+
+    return df__
+end
 
 prettydict = Dict(
     :DX => raw"\mathcal{D}_\mathcal{X}",
@@ -316,9 +397,28 @@ function analyse_gencondsets(
             :sampledenough = sampledenough(DataFrame(AsTable(All())))
         end
     end)
-            end
-        end)
 
+    df_sel_final = DataFrame()
+    for i in 1:10
+        @info "Drawing $i'th condition sets …"
+        nsample = 5
+        df_sel_final = @chain df_sel begin
+            @groupby [:DX, :rate_coverage_min, :K]
+            combine(_) do sdf
+                return sample_quantiles_evenly(
+                    rng,
+                    sdf,
+                    :rate_overlap;
+                    nsample=nsample,
+                )
+            end
+        end
+
+        @assert nrow(df_sel_final) ==
+                length(unique(df_sel.DX)) *
+                length(unique(df_sel.rate_coverage_min)) *
+                length(unique(df_sel.K)) *
+                nsample
 
     Main.@infiltrate
 
