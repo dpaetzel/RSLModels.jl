@@ -1,6 +1,7 @@
 using AlgebraOfGraphics
 using CSV
 using CairoMakie
+using Makie.GeometryBasics
 using ColorSchemes
 using DataFrames
 using DataFramesMeta
@@ -488,6 +489,20 @@ function analyse_gencondsets(
     display(fig)
     println()
 
+    @info "Show examples of two-dimensional condition sets"
+    for (K, rcm) in Iterators.product([4, 9], [0.5f0, 0.8f0])
+        df_ = @subset df_sel_final :DX .== 2 .&&
+                             :rate_coverage_min .== rcm .&&
+                             :K .== K
+
+        df_[!, :condset] = deserialize.("$path/condsets/" .* df_.sha .* ".jls")
+
+        local fig = analyse_condsets(df_)
+        CairoMakie.save(dpath * "ConditionSet_K=$(K)_rcm=$rcm.pdf", fig)
+        display(fig)
+        println()
+    end
+
     return nothing
 end
 
@@ -514,4 +529,35 @@ function Makie.convert_arguments(
     # Have to use `first` to extract from the one-tuples and then put the vector
     # of Poly-able stuff into another one-tuple.
     return (first.(convert_arguments.(P, intervals)),)
+end
+
+function analyse_condsets(df)
+    fig = Figure(;
+        size=(600, 400),
+        # TODO Wait for reply on how to combine linestyle with strokecolor
+        palette=(;
+            linestyle=[:solid, :dash, :dot, :dashdot],
+            # strokecolor=Makie.wong_colors(),
+        ),
+    )
+    for (i, row) in enumerate(eachrow(df))
+        condset = row.condset
+        ax = Axis(
+            fig[div(i - 1, 3), ((i - 1) % 3)];
+            limits=((-0.05, 1.05), (-0.05, 1.05)),
+            yticks=([0, 0.5, 1], ["0", "", "1"]),
+            xticks=([0, 0.5, 1], ["0", "", "1"]),
+            title=prettyval(:rate_overlap, row.rate_overlap),
+        )
+        for cond in condset
+            poly!(
+                ax,
+                cond;
+                color=:transparent,
+                strokewidth=2,
+                cycle=Cycle([:strokecolor => :color, :linestyle]; covary=true),
+            )
+        end
+    end
+    return fig
 end
