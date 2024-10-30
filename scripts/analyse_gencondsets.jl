@@ -17,6 +17,7 @@ using Tables
 AOG = AlgebraOfGraphics
 
 include("gencondsetscriterion.jl")
+include("knndensity.jl")
 
 prettydict = Dict(
     :DX => raw"\mathcal{D}_\mathcal{X}",
@@ -152,6 +153,10 @@ function analyse_gencondsets(
     @subset! df :K .<= maximum(Ks)
     @info "$(nrow(df)) valid data points remain."
 
+    @info "Adding helpful columns …"
+    @transform! df :mean_spread =
+        :spread_min .+ :mean_beta .* (0.5f0 .- :spread_min)
+
     @info "Plotting for each combination of `DX` and `rate_coverage_min` in " *
           "the sample the distribution over `K` …"
     df_counts = @chain df begin
@@ -229,11 +234,72 @@ function analyse_gencondsets(
     display(fig)
     println()
 
+    @info "Plotting for each combination of `DX`, `K` and " *
+          "`rate_coverage_min` the joint distribution of overlap and spread " *
+          "distribution mean"
+    fig = draw(
+        # Overlap for condition sets of size 1 is always 0.
+        data(@subset df_sel :K .> 1) *
+        mapping(;
+            col=:DX => prettyval(:DX),
+            row=:rate_coverage_min => prettyval(:rate_coverage_min),
+        ) *
+        mapping(:mean_spread, :rate_overlap) *
+        # TODO Consider to give rng to this
+        visual(KNNDensity; marker='+', kfactor=2);
+        axis=(;
+            ylabel=pretty(:rate_overlap),
+            xlabel=pretty(:mean_spread),
+            xticks=[0.25, 0.5],
+        ),
+    )
+    CairoMakie.save(dpath * "KNNDensityMeanSpreadRateOverlap.pdf", fig)
+    @info "Note that the 0 overlap stuff is almost fully explained by K = 2 cases."
+    display(fig)
+    println()
+
+    @info "Plotting for each combination of `DX`, `K` and " *
+          "`rate_coverage_min` the joint distribution of overlap and spread " *
+          "distribution mean"
+    # Overlap for condition sets of size 1 is always 0.
+    df_sel_Kgt1 = @subset df_sel :K .> 1
+    fig = Figure()
+    axs = draw!(
+        fig[1, 1],
+        # Only plot a fraction of the points.
+        data(df_sel_Kgt1[rand(Bernoulli(0.2), nrow(df_sel_Kgt1)), :]) *
+        mapping(;
+            col=:DX => prettyval(:DX),
+            row=:rate_coverage_min => prettyval(:rate_coverage_min),
+        ) *
+        mapping(
+            :mean_spread,
+            :rate_overlap;
+            color=:K => prettyval(:K) => "",
+            marker=:K => prettyval(:K) => "",
+        ) *
+        visual(Scatter; markersize=10),
+        scales(; Marker=(; palette=['×', '▫', '+', '▵']));
+        axis=(;
+            ylabel=pretty(:rate_overlap),
+            xlabel=pretty(:mean_spread),
+            xticks=[0.25, 0.5],
+        ),
+    )
+    # titlevisible=false is ignored, we map :K => prettyval(:K) => "" above
+    # to get rid of the superfluous legend title.
+    legend!(fig[2, 1], axs; orientation=:horizontal)
+    CairoMakie.save(dpath * "ScatterMeanSpreadRateOverlap.pdf", fig)
+    @info "Note that the 0 overlap stuff is almost fully explained by K = 2 cases."
+    display(fig)
+    println()
+
     @info "Checking whether sampled enough for each combination …"
-    println(
-        @chain df_sel begin
-            @by [:DX, :rate_coverage_min] begin
-                :sampledenough = sampledenough(DataFrame(AsTable(All())))
+    println(@chain df_sel begin
+        @by [:DX, :rate_coverage_min] begin
+            :sampledenough = sampledenough(DataFrame(AsTable(All())))
+        end
+    end)
             end
         end)
 
