@@ -541,7 +541,7 @@ function draw_intervals(
     # While we're at it, cheaply fetch an overlap rate estimate.
     rate_overlap = overlap_rate_approx(M_final)
 
-    return rate_coverage, rate_overlap, intervals
+    return rate_coverage, rate_overlap, intervals_final
 end
 
 """
