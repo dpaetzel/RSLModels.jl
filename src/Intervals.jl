@@ -873,48 +873,14 @@ function coverage_rate_approx(mm::AbstractMatrix{Bool})
     return count(any(mm; dims=2)) / nsamples
 end
 
-"""
-    overlap_rate(intervals; <keyword arguments>)
-
-Compute the rate of space where more than one rule matches.
-
-# Arguments
-
-- `x_min::T`:
-- `x_max::T`:
-"""
-function overlap_rate(
-    intervals::AbstractVector{Interval{T}};
-    x_min::T=xmin(Float32),
-    x_max::T=xmax(Float32),
-) where {T<:Number}
-    dims = dimensions(intervals[1])
-    K = length(intervals)
-    vol_total = volume(dims; (; x_max, x_min)...)
-
-    vol_overlap = zero(T)
-    for K_ in 2:K
-        # Use the inclusion/exclusion principle to not count stuff more than
-        # once. I.e. add covered by at least 2, subtract covered by at least 3,
-        # add covered by at least 4, etc.
-        #
-        # The `K_-1` is necessary because we start counting at 2. I think.
-        # Anyway, it works.
-        for intervals_ in combinations(intervals, K_)
-            term = (-1)^K_ * (K_ - 1) * overlap_volume(intervals_)
-            vol_overlap += term
-        end
-    end
-
-    return vol_overlap / vol_total
-end
-
-"""
+@doc raw"""
     overlap_rate_approx([rng,] intervals; <keyword arguments>)
 
-Approximate overlap rate by generating `nsamples` samples from a scrambled
-(hence the RNG) Sobol' sequence, transforming them to the input space and
-checking how many are covered by more than one interval.
+Approximate pairwise overlap rate by generating `nsamples` samples from a
+scrambled (hence the RNG) Sobol' sequence, transforming them to the input space,
+counting how many intervals cover each point and then computing $\sum_{n=1}^N
+\left(c(x) \choose 2\right)$ where $c(x)$ is the number of intervals covering
+$x$.
 
 # Arguments
 
@@ -964,10 +930,11 @@ end
 """
     overlap_rate_approx(mm)
 
-Like `overlap_rate_approx(intervals)` but you provide the matching matrix directly.
+Like `overlap_rate_approx(intervals; pairwise=true)` but you provide the
+matching matrix directly.
 """
 function overlap_rate_approx(mm::AbstractMatrix{Bool})
-    return count(sum(mm; dims=2) .> 1) / size(mm, 1)
+    return sum(binomial.(sum(mm; dims=2), 2)) / size(mm, 1)
 end
 
 end
