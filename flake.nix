@@ -4,9 +4,7 @@
       # "github:dpaetzel/nixpkgs/dpaetzel/nixos-config";
       "github:dpaetzel/nixpkgs/update-clipmenu";
     overlays.url = "github:dpaetzel/overlays/master";
-    overlays.inputs.nixpkgs.follows = "nixpkgs";
     systems.url = "github:nix-systems/default";
-    systems.inputs.nixpkgs.follows = "nixpkgs";
     devenv.url = "github:cachix/devenv";
     devenv.inputs.nixpkgs.follows = "nixpkgs";
   };
