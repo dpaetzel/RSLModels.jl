@@ -125,6 +125,7 @@ end
 function analyse_gencondsets(
     path,
     Ks=[1, 2, 4, 9, 20];
+    seed=1,
     dpath="plots/analyse_gencondsets/",
 )
     set_theme!()
@@ -137,6 +138,8 @@ function analyse_gencondsets(
         pt_per_unit=1,
         fontsize=12,
     )
+
+    rng = Random.Xoshiro(seed)
 
     mkpath(dpath)
 
