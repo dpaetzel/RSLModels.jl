@@ -399,7 +399,7 @@ If no `rng` is provided, use the `Random.default_rng()`.
 - `params_spread::Tuple{T, T}`: a and b parameters for the beta
   distribution.
 - `rate_coverage_min::T`: [0, 1].
-- `nsamples::Int=2^dimensions(intervals[1]) * 64`: Only if `X` is not given.
+- `nsamples::Int=2^dimensions(intervals[1]) * 256`: Only if `X` is not given.
   Size of the scrambled Sobol' distributed sample from the input space to
   generate. If not a power of `2`, the next largest power of 2 is used (Sobol'
   sequence properties are fulfilled only for powers of 2). Note that `nsamples`
@@ -415,7 +415,7 @@ function draw_intervals(
     rng::AbstractRNG,
     dims::Int,
     ::Type{T}=Float32;
-    nsamples::Int=2^dims * 128,
+    nsamples::Int=2^dims * 256,
     usemmap::Bool=false,
     x_min::T=xmin(Float32),
     x_max::T=xmax(Float32),
