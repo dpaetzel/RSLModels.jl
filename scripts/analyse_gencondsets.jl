@@ -176,7 +176,7 @@ function analyse_gencondsets(
         mapping(:K, :count => log10) *
         visual(BarPlot);
         axis=(;
-            ylabel=L"Count",
+            ylabel="Count",
             yticks=(log10.(10 .^ (1:4)), string.(10 .^ (1:4))),
             xlabel=pretty(:K),
             xticks=[1, 10, 20],
@@ -209,8 +209,9 @@ function analyse_gencondsets(
         mapping(:K => string, :count => log10) *
         visual(BarPlot);
         axis=(;
-            ylabel=L"Count",
+            ylabel="Count",
             yticks=(log10.(10 .^ (1:4)), string.(10 .^ (1:4))),
+            xlabel=pretty(:K),
         ),
     )
     CairoMakie.save(dpath * "FrequencyKSel.pdf", fig)
