@@ -239,3 +239,28 @@ function analyse_gencondsets(
 
     return nothing
 end
+
+function Makie.convert_arguments(P::Type{<:Poly}, interval::Interval)
+    if dimensions(interval) != 2
+        error("Plotting only supported for 2D intervals")
+    end
+
+    return convert_arguments(
+        P,
+        Rect(
+            interval.lbound[1],
+            interval.lbound[2],
+            interval.ubound[1] - interval.lbound[1],
+            interval.ubound[2] - interval.lbound[2],
+        ),
+    )
+end
+
+function Makie.convert_arguments(
+    P::Type{<:Poly},
+    intervals::Vector{Interval{Float32}},
+)
+    # Have to use `first` to extract from the one-tuples and then put the vector
+    # of Poly-able stuff into another one-tuple.
+    return (first.(convert_arguments.(P, intervals)),)
+end
