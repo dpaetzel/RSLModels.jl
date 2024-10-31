@@ -33,7 +33,7 @@ Assumes that `x` lies in at least one of the intervals (can be ensured by having
 Assumes that bounds has an integer index.
 """
 function range_index(x, bounds)
-    for i in 1:(length(bounds)-1)
+    for i in 1:(length(bounds) - 1)
         if bounds[i] <= x < bounds[i + 1]
             return i
         end
@@ -55,7 +55,7 @@ function sample_quantiles_evenly(rng, df, column; nsample=5, nqranges=nsample)
     # These are the inner bounds in data space. The intervals/ranges are `[-Inf,
     # bounds_data[1]), [bounds_data[1], bounds_data[2]), …, [bounds_data[end],
     # Inf)`.
-    bounds_data = quantile.(Ref(df[:, column]), qstep:qstep:(1-qstep))
+    bounds_data = quantile.(Ref(df[:, column]), qstep:qstep:(1 - qstep))
     # bounds_data = quantile.(Ref(zeros(20)), qstep:qstep:(1-qstep))
     prepend!(bounds_data, -Inf)
     append!(bounds_data, Inf)
@@ -168,7 +168,6 @@ function readdata(path; dropcensored=true, verbosity=0)
         end
         @showprogress desc = "Loading CSVs …" enabled = verbosity > 9 for f in
                                                                           fnames
-
             fpath = joinpath(path, f)
             if isfile(fpath) && endswith(fpath, ".csv")
                 df = DataFrame(CSV.File(fpath; header=csv_header, types=csv_types))
