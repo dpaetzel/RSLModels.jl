@@ -45,3 +45,44 @@ earlier.
 function overlap_rate_approx_deprecated(mm::AbstractMatrix{Bool})
     return count(sum(mm; dims=2) .> 1) / size(mm, 1)
 end
+
+# This was created during debugging but the current version that juggles views
+# is slightly more performant acc. to a quick BenchmarkTools test.
+"""
+Remove intervals that only match data points from `X` that the remaining
+intervals match as well.
+
+Also return a view of the matching matrix only containing the columns
+corresponding to the matching vectors of the returned intervals
+"""
+function remove_fully_overlapped(
+    intervals::AbstractVector{Interval{T}},
+    X::AbstractMatrix{T};
+    matching_matrix::Union{Missing,AbstractMatrix{Bool}}=missing,
+) where {T<:Number}
+    if ismissing(matching_matrix)
+        matching_matrix = elemof(X, intervals)
+    end
+
+    K = length(intervals)
+
+    # Avoid copying the intervals multiple times by using an index set to keep
+    # track of which intervals will be removed in the end.
+    toberemoved = falses(K)
+
+    for k in 1:K
+        # Mask for which intervals to consider as “the others” (all but the
+        # `k`th interval and the to be removed ones).
+        mask_others = ((1:K) .!= k) .& (.!toberemoved)
+        # Bit vector of what the other not-yet-marked-for-removal intervals
+        # match.
+        m_others = any(view(matching_matrix, :, mask_others); dims=2)
+        # Check whether the current rule matches anything that the others do not
+        # match. If not, mark it for removal.
+        if !any(view(matching_matrix, :, k) .&& .!m_others)
+            toberemoved[k] = true
+        end
+    end
+
+    return intervals[.!toberemoved], matching_matrix[:, .!toberemoved]
+end
