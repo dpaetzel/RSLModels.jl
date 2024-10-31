@@ -38,14 +38,56 @@ function range_index(x, bounds)
             return i
         end
     end
-    return error("`x=$x` not in any of the bounds=$bounds")
+    return nothing
 end
 
 """
 Assumes that `df` is sensible (e.g. already homogeneous wrt `DX`,
 `rate_coverage_min`, `K`). Apply this to a suitable `SubDataFrame`.
+
+# Arguments
+
+- `includelow::Bool=true`: Whether to also sample from the quantile range `[0,
+  innerqbounds[begin]]`.
+- `includehigh::Bool=true`: Whether to also sample from the quantile range
+  `[innerqbounds[end], 1]`.
+
+# Example
+
+```julia
+julia> mydf = DataFrame(; a=rand(100));
+julia> sample_quantiles(Random.default_rng(), mydf, :a)
+5×1 DataFrame
+ Row │ a
+     │ Float64
+─────┼────────────
+   1 │ 0.0973295
+   2 │ 0.00312727
+   3 │ 0.273496
+   4 │ 0.402712
+   5 │ 0.174067
+julia> sample_quantiles(Random.default_rng(), mydf, :a; nsample=6, includehigh=true)
+6×1 DataFrame
+ Row │ a
+     │ Float64
+─────┼───────────
+   1 │ 0.0245157
+   2 │ 0.0812826
+   3 │ 0.174067
+   4 │ 0.275831
+   5 │ 0.358902
+   6 │ 0.742277
+```
 """
-function sample_quantiles_evenly(rng, df, column; nsample=5, nqranges=nsample)
+function sample_quantiles(
+    rng,
+    df,
+    column;
+    nsample=5,
+    innerqbounds=[0.1, 0.2, 0.3, 0.4, 0.5],
+    includelow=true,
+    includehigh=false,
+)
     if nrow(df) <= nsample
         return df
     end
@@ -55,29 +97,37 @@ function sample_quantiles_evenly(rng, df, column; nsample=5, nqranges=nsample)
         return DataFrame(sample(eachrow(df), nsample; replace=false))
     end
 
-    # We have `nqranges` quantile ranges and `nqranges-1` bounds between them.
-    qstep = 1 / nqranges
+    nqranges = length(innerqbounds) + 1
+    nsample = min(nsample, nqranges)
+
     # These are the inner bounds in data space. The intervals/ranges are `[-Inf,
     # bounds_data[1]), [bounds_data[1], bounds_data[2]), …, [bounds_data[end],
     # Inf)`.
-    bounds_data = quantile.(Ref(df[:, column]), qstep:qstep:(1 - qstep))
-    # bounds_data = quantile.(Ref(zeros(20)), qstep:qstep:(1-qstep))
-    prepend!(bounds_data, -Inf)
-    append!(bounds_data, Inf)
+    bounds_data = quantile.(Ref(df[:, column]), innerqbounds)
+    if includelow
+        prepend!(bounds_data, -Inf)
+    end
+    if includehigh
+        append!(bounds_data, Inf)
+    end
 
     df_ = @chain df begin
-        # Create a column holding the index of the quantile.
+        # Create a column holding the index of the quantile. Note that some
+        # values may be nothing and this indicates that these values are never
+        # sampled because they are not contained in any of the desired quantile
+        # ranges.
         @transform :idx_quantile = range_index.($column, Ref(bounds_data))
     end
 
     # Create a sampling schedule.
     #
-    # The indices of quantile ranges that contain at least one value.
-    idxs_nonempty_qrange = unique(df_[:, :idx_quantile])
+    # The indices of quantile ranges to be sampled from that contain at least
+    # one value.
+    idxs_nonempty_qrange = filter(!isnothing, unique(df_[:, :idx_quantile]))
     n_nonempty_qranges = length(idxs_nonempty_qrange)
     # Create an empty sampling schedule.
     per_qrange = zeros(Int, 1:nqranges)
-    # Assign an even amount of sampling to each nonempty quantial range.
+    # Assign an even amount of sampling to each nonempty quantile range.
     per_qrange[idxs_nonempty_qrange] =
         repeat([div(nsample, n_nonempty_qranges)], n_nonempty_qranges)
     # Check how many more should be sampled.
@@ -88,20 +138,24 @@ function sample_quantiles_evenly(rng, df, column; nsample=5, nqranges=nsample)
             sample(rng, idxs_nonempty_qrange, unassigned; replace=false)
         per_qrange[idx_per_qranges_additional] .+= 1
     end
-    per_qrange
 
     df__ = @chain df_ begin
+        # Don't sample from the set of data not lying within any of the
+        # quantiles to sample from (this data is marked by an :idx_quantile
+        # of `nothing` by `range_index`, see abvove).
+        @subset .!isnothing.(:idx_quantile)
         @groupby :idx_quantile
         combine(_) do sdf
-            # @show first(sdf.idx_quantile)
             n = per_qrange[first(sdf.idx_quantile)]
-            # @show n
             return sample(rng, eachrow(sdf), n; replace=false)
         end
     end
 
     # Ugly af but no time to make this nicer rn.
-    df__ = @select DataFrame(df__.x1) Not(:idx_quantile)
+    df__ = @chain DataFrame(df__.x1) begin
+        @orderby :idx_quantile
+        @select Not(:idx_quantile)
+    end
 
     return df__
 end
@@ -434,11 +488,18 @@ function analyse_gencondsets(
         df_sel_final = @chain df_sel begin
             @groupby [:DX, :rate_coverage_min, :K]
             combine(_) do sdf
-                return sample_quantiles_evenly(
+                return sample_quantiles(
                     rng,
                     sdf,
                     :rate_overlap_normd;
+                    # Have to sample one more because `sample_quantiles` also
+                    # samples one from [0.5, Inf].
                     nsample=nsample,
+                    innerqbounds=[0.1, 0.2, 0.3, 0.4, 0.5],
+                    # Do sample from the [0, 0.1] quantile range.
+                    includelow=true,
+                    # Do not sample from the [0.5, 1] quantile range.
+                    includehigh=false,
                 )
             end
         end
