@@ -5,6 +5,7 @@ using Makie.GeometryBasics
 using ColorSchemes
 using DataFrames
 using DataFramesMeta
+using Dates
 using Distributions
 using KittyTerminalImages
 using LaTeXStrings
@@ -55,28 +56,28 @@ Assumes that `df` is sensible (e.g. already homogeneous wrt `DX`,
 # Example
 
 ```julia
-julia> mydf = DataFrame(; a=rand(100));
-julia> sample_quantiles(Random.default_rng(), mydf, :a)
+julia> mydf = DataFrame(; a=rand(Random.Xoshiro(30), 100));
+julia> sample_quantiles(Random.Xoshiro(31), mydf, :a)
 5×1 DataFrame
  Row │ a
      │ Float64
-─────┼────────────
-   1 │ 0.0973295
-   2 │ 0.00312727
-   3 │ 0.273496
-   4 │ 0.402712
-   5 │ 0.174067
-julia> sample_quantiles(Random.default_rng(), mydf, :a; nsample=6, includehigh=true)
+─────┼───────────
+   1 │ 0.0380939
+   2 │ 0.147836
+   3 │ 0.282581
+   4 │ 0.29831
+   5 │ 0.480615
+julia> sample_quantiles(Random.Xoshiro(31), mydf, :a; nsample=6, includehigh=true)
 6×1 DataFrame
  Row │ a
      │ Float64
 ─────┼───────────
-   1 │ 0.0245157
-   2 │ 0.0812826
-   3 │ 0.174067
-   4 │ 0.275831
-   5 │ 0.358902
-   6 │ 0.742277
+   1 │ 0.0380939
+   2 │ 0.121272
+   3 │ 0.272403
+   4 │ 0.316045
+   5 │ 0.420137
+   6 │ 0.650049
 ```
 """
 function sample_quantiles(
@@ -94,7 +95,7 @@ function sample_quantiles(
 
     if any(isnan.(df[:, column]))
         @warn "Sampling uniformly at random b/c there are NaNs in $column"
-        return DataFrame(sample(eachrow(df), nsample; replace=false))
+        return DataFrame(sample(rng, eachrow(df), nsample; replace=false))
     end
 
     nqranges = length(innerqbounds) + 1
@@ -446,6 +447,7 @@ function analyse_gencondsets(
         axs = draw!(
             fig[1, 1],
             # Only plot a fraction of the points.
+            # TODO Consider to fix rng here
             data(df_sel_Kgt1[rand(Bernoulli(0.2), nrow(df_sel_Kgt1)), :]) *
             mapping(;
                 col=:DX => prettyval(:DX),
@@ -596,6 +598,25 @@ function analyse_gencondsets(
         display(fig)
         println()
     end
+
+    # Include a short random ID to keep the file name readable while decreasing
+    # the possibility of collisions in the filename.
+    idrand = join(rand(vec(['a':'z'; 'A':'Z'; '0':'9']), 4))
+    dtime = Dates.format(now(), "yyyy-mm-dd-HH-MM-SS-sss")
+    dpath_final = if isfile(path)
+        dirname(path) * "./$dtime-$idrand-sampled-condsets"
+    elseif isdir(path)
+        dirname(path) * "-$dtime-$idrand-sampled-condsets"
+    end
+    mkpath(dpath_final)
+    fpath = CSV.write(dpath_final * ".csv", df_sel_final)
+    @info "Wrote final selection DataFrame to $fpath ."
+
+    @info "Copying condsets to $dpath_final …"
+    fnames = df_sel_final.sha .* ".jls"
+    cp.(path .* "/condsets/" .* fnames, Ref(dpath_final) .* "/" .* fnames)
+    @assert all(sort(readdir(dpath_final)) .== sort(fnames))
+    @info "Copied condsets to $dpath_final."
 
     return nothing
 end
