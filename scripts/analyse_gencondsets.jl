@@ -184,13 +184,14 @@ prettydict = Dict(
     :mean_spread => raw"s_{\text{min}} + \mu_s",
     :volume_mean => raw"\overline{V}",
     :rate_coverage => raw"r_{\text{cov}}",
-    :rate_overlap_normd => raw"r_{\text{over}_\text{norm}}",
+    :rate_overlap_normd => raw"r_{\text{over norm}}",
 )
 pretty(var) = L"%$(prettydict[var])"
 prettyval(var, val) = L"%$(prettydict[var]) = %$val"
 prettyval(var) = val -> L"%$(prettydict[var]) = %$val"
 
 # TODO Sync header and types automatedly with _gencondsets.jl/gencondsets.jl
+# (consider putting into storage.jl)
 const csv_header::Vector{Symbol} = [
     :DX,
     :rate_coverage_min,
@@ -637,7 +638,8 @@ function analyse_gencondsets(jobid, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
 
     @info "Saving final condset selection to disk …"
     git = gitdescribe()
-    safesave(fpath_selection(jobid, seed, git), df_sel_final)
+    Main.@infiltrate
+    fpath = safesave(fpath_selection(jobid, seed, git), df_sel_final)
     @info "Wrote final selection DataFrame to $fpath ."
 
     return nothing
