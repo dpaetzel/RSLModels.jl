@@ -399,12 +399,10 @@ If no `rng` is provided, use the `Random.default_rng()`.
 - `params_spread::Tuple{T, T}`: a and b parameters for the beta
   distribution.
 - `rate_coverage_min::T`: [0, 1].
-- `nsamples::Int=2^dimensions(intervals[1]) * 256`: Only if `X` is not given.
+- `nsamples::Int=2^dimensions(intervals[1]) * 128`: Only if `X` is not given.
   Size of the scrambled Sobol' distributed sample from the input space to
   generate. If not a power of `2`, the next largest power of 2 is used (Sobol'
-  sequence properties are fulfilled only for powers of 2). Note that `nsamples`
-  by default is smaller by a factor than what is used for `coverage_rate_approx` to
-  save some compute.
+  sequence properties are fulfilled only for powers of 2).
 - `remove_final_fully_overlapped`:
 - `x_min::T`:
 - `x_max::T`:
@@ -415,7 +413,9 @@ function draw_intervals(
     rng::AbstractRNG,
     dims::Int,
     ::Type{T}=Float32;
-    nsamples::Int=2^dims * 256,
+    # TODO Strictly speaking this should likely also depend on
+    # `length(intervals)`
+    nsamples::Int=2^dims * 128,
     usemmap::Bool=false,
     x_min::T=xmin(Float32),
     x_max::T=xmax(Float32),
@@ -822,15 +822,19 @@ checking how many are not in any of the given intervals.
 
 - `rng::AbstractRNG`:
 - `intervals::AbstractVector{Interval{T}}`:
-- `nsamples::Int=2^dimensions(intervals[1]) * 256`:
+- `nsamples::Int=2^dimensions(intervals[1]) * 128`: Size of the scrambled Sobol'
+  distributed sample from the input space to generate. If not a power of `2`,
+  the next largest power of 2 is used (Sobol' sequence properties are fulfilled
+  only for powers of 2).
+
+  Strictly speaking this should likely also depend on `length(intervals)`.
 - `x_min::T`:
 - `x_max::T`:
 """
 function coverage_rate_approx(
     rng::AbstractRNG,
     intervals::AbstractVector{Interval{T}};
-    # nsamples::Int=n(dimensions(intervals[1])),
-    nsamples::Int=(2^dimensions(intervals[1])) * 256,
+    nsamples::Int=(2^dimensions(intervals[1])) * 128,
     x_min::T=xmin(Float32),
     x_max::T=xmax(Float32),
 ) where {T<:Number}
@@ -886,15 +890,21 @@ $x$.
 
 - `rng::AbstractRNG`:
 - `intervals::AbstractVector{Interval{T}}`:
-- `nsamples::Int=2^dimensions(intervals[1]) * 256`:
+- `nsamples::Int=2^dimensions(intervals[1]) * 128`: Size of the scrambled Sobol'
+  distributed sample from the input space to generate. If not a power of `2`,
+  the next largest power of 2 is used (Sobol' sequence properties are fulfilled
+  only for powers of 2).
+
+  Strictly speaking this should likely also depend on `length(intervals)`.
 - `x_min::T`:
 - `x_max::T`:
 """
 function overlap_rate_approx(
     rng::AbstractRNG,
     intervals::AbstractVector{Interval{T}};
-    # nsamples::Int=n(dimensions(intervals[1])),
-    nsamples::Int=(2^dimensions(intervals[1])) * 256,
+    # TODO Strictly speaking this should likely also depend on
+    # `length(intervals)`
+    nsamples::Int=(2^dimensions(intervals[1])) * 128,
     x_min::T=xmin(Float32),
     x_max::T=xmax(Float32),
 ) where {T<:Number}
