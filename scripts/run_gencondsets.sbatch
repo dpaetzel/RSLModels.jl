@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #SBATCH --partition=cpu-prio
 #SBATCH --exclude=oc-compute03
-#SBATCH --mem-per-cpu=8G
-#SBATCH --cpus-per-task=14
+#SBATCH --mem-per-cpu=14G
+#SBATCH --cpus-per-task=8
 #SBATCH --time=2-00:00:00
 #SBATCH --array=0-11
 #SBATCH --output=output/%x-%A-%a.txt
