@@ -1,0 +1,13 @@
+# This file defines where results are stored.
+
+# Where the output of `gencondsets.jl` for the given job ID is stored.
+path_gencondsets(jobid) =
+    datadir("sims", savename("gencondsets", Dict(:jobid => jobid)))
+
+# Where the metadata CSV denoting the selection of condsets produced by the
+# given parameters are stored.
+fpath_selection(jobid, seed, git) = datadir(
+    "sims_pro",
+    "analyse_gencondsets",
+    savename("df_sel_final", (@dict jobid seed git), "csv"),
+)

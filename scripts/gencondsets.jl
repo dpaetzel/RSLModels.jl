@@ -5,6 +5,7 @@ using DataFramesMeta
 using Dates
 using Distributed
 using Distributions
+using DrWatson
 using LandscapeSimple
 using ProgressMeter
 using Random
@@ -15,6 +16,7 @@ using RSLModels.Intervals
 using RSLModels.Utils
 
 include("gencondsetscriterion.jl")
+include("storage.jl")
 
 """
 Sample the condition set–drawing process many times and write statistics (most
@@ -41,15 +43,12 @@ process.
     n_iter_max::Int=2^20,
     usemmap::Bool=false,
     seed::Int=31,
-    name_run::String="",
+    jobid::String="",
 )
-    # This throws an error if the path does not exist so we don't need to
-    # perform checks ourselves.
-    dpath = if name_run == ""
-        "dgps"
-    else
-        "$(name_run)-dgps"
-    end
+    # Note that this is of course not the nicest DrWatson way but I don't want
+    # to rewrite everything right now. We thus only generate the path via
+    # DrWatson and keep the rest as is.
+    dpath = path_gencondsets(jobid)
     mkpath(dpath)
     mkpath("$dpath/condsets")
 

@@ -41,14 +41,14 @@ setup:
     echo "Relinquished lock $fpath_lock."
 
 
-gencondsets DX rcm namerun="": setup
+gencondsets DX rcm jobid="": setup
     #!/usr/bin/env bash
     # Set to default value of 3 if not set (need at least 2 processes for
     # sampling and writing files).
     : ${SLURM_CPUS_PER_TASK:=2}
     procs=$((SLURM_CPUS_PER_TASK - 1))
     julia --procs=$procs --project=. \
-        scripts/gencondsets.jl --name-run={{namerun}} {{DX}} {{rcm}}
+        scripts/gencondsets.jl --jobid={{jobid}} {{DX}} {{rcm}}
 
 
 # While we could consider to use this shebang, using it makes us enter the Nix
