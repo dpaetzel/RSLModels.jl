@@ -18,6 +18,7 @@ import RSLModels.Parameters: n
 export Interval,
     coverage,
     coverage_rate_approx,
+    overlap_rate,
     dimensions,
     draw_interval,
     draw_intervals,
@@ -538,10 +539,7 @@ function draw_intervals(
               "$rate_coverage_min" maxlog = 10
     end
 
-    # While we're at it, cheaply fetch an overlap rate estimate.
-    rate_overlap = overlap_rate_approx(M_final)
-
-    return rate_coverage, rate_overlap, intervals_final
+    return rate_coverage, intervals_final
 end
 
 """
@@ -877,6 +875,31 @@ function coverage_rate_approx(mm::AbstractMatrix{Bool})
     return count(any(mm; dims=2)) / nsamples
 end
 
+"""
+    overlap_rate(intervals; <keyword arguments>)
+
+Compute the pairwise overlap rate of the given set of intervals (normalized with
+the input space volume defined by `x_min` and `x_max` and the number of possible
+pairwise overlaps, i.e. the result is in [0, 1]).
+"""
+function overlap_rate(
+    intervals;
+    x_min::T=xmin(Float32),
+    x_max::T=xmax(Float32),
+) where {T<:Number}
+    vol_X = volume(dimensions(intervals[1]); x_min=x_min, x_max=x_max)
+    K = length(intervals)
+    if K == 1
+        return volume(intervals[1]) / vol_X
+    else
+        return sum(
+            Intervals.volume.(
+                splat(intersection).(combinations(intervals, 2)),
+            ),
+        ) / (vol_X * binomial(K, 2))
+    end
+end
+
 @doc raw"""
     overlap_rate_approx([rng,] intervals; <keyword arguments>)
 
@@ -885,6 +908,13 @@ scrambled (hence the RNG) Sobol' sequence, transforming them to the input space,
 counting how many intervals cover each point and then computing $\sum_{n=1}^N
 \left(c(x) \choose 2\right)$ where $c(x)$ is the number of intervals covering
 $x$.
+
+# Warning
+
+Note that this is a remnant of earlier times when overlap was computed
+differently and `overlap rate` was much more expensive. By now,
+`overlap_rate_approx` is in most (all?) cases much more expensive than calling
+`overlap_rate` directly.
 
 # Arguments
 

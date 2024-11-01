@@ -59,7 +59,7 @@ function mysample1(
     vardist = varfromrate(mean_beta, rate_var_beta)
     dist = fit_moments(Beta, mean_beta, vardist)
 
-    rate_coverage, rate_overlap, intervals = draw_intervals(
+    rate_coverage, intervals = draw_intervals(
         rng,
         DX;
         rate_coverage_min=rate_coverage_min,
@@ -72,6 +72,7 @@ function mysample1(
 
     K = length(intervals)
     volumes = volume.(intervals)
+    rate_overlap = overlap_rate(intervals)
 
     return Dict(
         :DX => DX,
