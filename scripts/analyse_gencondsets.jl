@@ -515,7 +515,11 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
                     # Have to sample one more because `sample_quantiles` also
                     # samples one from [0.5, Inf].
                     nsample=nsample,
-                    innerqbounds=[0.1, 0.2, 0.3, 0.4, 0.5],
+                    innerqbounds=if first(sdf.K) == 1
+                        [0.1]
+                    else
+                        [0.1, 0.2, 0.3, 0.4, 0.5]
+                    end,
                     # Do sample from the [0, 0.1] quantile range.
                     includelow=true,
                     # Do not sample from the [0.5, 1] quantile range.
@@ -616,7 +620,7 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
     end
 
     @info "Show examples of two-dimensional condition sets"
-    for (K, rcm) in Iterators.product([4, 9], [0.5f0, 0.8f0])
+    for (K, rcm) in Iterators.product([1, 4, 9], [0.5f0, 0.8f0])
         df_ = @subset df_sel_final :DX .== 2 .&&
                              :rate_coverage_min .== rcm .&&
                              :K .== K
