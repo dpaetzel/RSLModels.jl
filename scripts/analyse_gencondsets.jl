@@ -184,7 +184,6 @@ prettydict = Dict(
     :mean_spread => raw"s_{\text{min}} + \mu_s",
     :volume_mean => raw"\overline{V}",
     :rate_coverage => raw"r_{\text{cov}}",
-    :rate_overlap_normd => raw"r_{\text{over norm}}",
 )
 pretty(var) = L"%$(prettydict[var])"
 prettyval(var, val) = L"%$(prettydict[var]) = %$val"
@@ -327,7 +326,6 @@ function analyse_gencondsets(jobid, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
     @info "Adding helpful columns …"
     @transform! df :mean_spread =
         :spread_min .+ :mean_beta .* (0.5f0 .- :spread_min)
-    @transform! df :rate_overlap_normd = :rate_overlap ./ binomial.(:K, 2)
 
     if plots
         @info "Plotting for each combination of `DX` and `rate_coverage_min` in " *
@@ -404,9 +402,9 @@ function analyse_gencondsets(jobid, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
                 col=:DX => prettyval(:DX),
                 row=:rate_coverage_min => prettyval(:rate_coverage_min),
             ) *
-            mapping(:K => string, :rate_overlap_normd) *
+            mapping(:K => string, :rate_overlap) *
             visual(BoxPlot; whiskerwidth=0.5, marker='+');
-            axis=(; ylabel=pretty(:rate_overlap_normd), xlabel=pretty(:K)),
+            axis=(; ylabel=pretty(:rate_overlap), xlabel=pretty(:K)),
         )
         wsave(plotsdir("analyse_gencondsets", "BoxPlotRateOverlap.pdf"), fig)
         display(fig)
@@ -424,11 +422,11 @@ function analyse_gencondsets(jobid, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
                 col=:DX => prettyval(:DX),
                 row=:rate_coverage_min => prettyval(:rate_coverage_min),
             ) *
-            mapping(:mean_spread, :rate_overlap_normd) *
+            mapping(:mean_spread, :rate_overlap) *
             # TODO Consider to give rng to this
             visual(KNNDensity; marker='+', kfactor=2);
             axis=(;
-                ylabel=pretty(:rate_overlap_normd),
+                ylabel=pretty(:rate_overlap),
                 xlabel=pretty(:mean_spread),
                 xticks=[0.25, 0.5],
             ),
@@ -463,14 +461,14 @@ function analyse_gencondsets(jobid, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
             ) *
             mapping(
                 :mean_spread,
-                :rate_overlap_normd;
+                :rate_overlap;
                 color=:K => prettyval(:K) => "",
                 marker=:K => prettyval(:K) => "",
             ) *
             visual(Scatter; markersize=10),
             scales(; Marker=(; palette=['×', '▫', '+', '▵']));
             axis=(;
-                ylabel=pretty(:rate_overlap_normd),
+                ylabel=pretty(:rate_overlap),
                 xlabel=pretty(:mean_spread),
                 xticks=[0.25, 0.5],
             ),
@@ -507,7 +505,7 @@ function analyse_gencondsets(jobid, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
                 return sample_quantiles(
                     rng,
                     sdf,
-                    :rate_overlap_normd;
+                    :rate_overlap;
                     # Have to sample one more because `sample_quantiles` also
                     # samples one from [0.5, Inf].
                     nsample=nsample,
@@ -540,7 +538,7 @@ function analyse_gencondsets(jobid, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
                 ) *
                 mapping(
                     :volume_mean,
-                    :rate_overlap_normd;
+                    :rate_overlap;
                     color=:K => prettyval(:K) => "",
                     marker=:K => prettyval(:K) => "",
                 ) *
@@ -548,7 +546,7 @@ function analyse_gencondsets(jobid, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
                 scales(; Marker=(; palette=['×', '▫', '+', '▵']));
                 axis=(;
                     xlabel=pretty(:volume_mean),
-                    ylabel=pretty(:rate_overlap_normd),
+                    ylabel=pretty(:rate_overlap),
                     limits=((0, 1), (0, 1)),
                     yticks=([0, 0.5, 1], ["0", "", "1"]),
                     xticks=([0, 0.5, 1], ["0", "", "1"]),
@@ -583,7 +581,7 @@ function analyse_gencondsets(jobid, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
             ) *
             mapping(
                 :rate_coverage,
-                :rate_overlap_normd;
+                :rate_overlap;
                 color=:K => prettyval(:K) => "",
                 marker=:K => prettyval(:K) => "",
             ) *
@@ -591,7 +589,7 @@ function analyse_gencondsets(jobid, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
             scales(; Marker=(; palette=['×', '▫', '+', '▵']));
             axis=(;
                 xlabel=pretty(:rate_coverage),
-                ylabel=pretty(:rate_overlap_normd),
+                ylabel=pretty(:rate_overlap),
                 limits=((0, 1), (0, 1)),
                 yticks=([0, 0.5, 1], ["0", "", "1"]),
                 xticks=([0, 0.5, 1], ["0", "", "1"]),
@@ -701,7 +699,7 @@ function analyse_condsets(df)
             limits=((-0.05, 1.05), (-0.05, 1.05)),
             yticks=([0, 0.5, 1], ["0", "", "1"]),
             xticks=([0, 0.5, 1], ["0", "", "1"]),
-            title=prettyval(:rate_overlap_normd, row.rate_overlap_normd),
+            title=prettyval(:rate_overlap, row.rate_overlap),
         )
         for cond in condset
             poly!(
