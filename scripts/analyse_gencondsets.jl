@@ -108,8 +108,10 @@ function sample_quantiles(
         return DataFrame(sample(rng, eachrow(df), nsample; replace=false))
     end
 
-    nqranges = length(innerqbounds) + 1
-    nsample = min(nsample, nqranges)
+    # If neither `includelow` nor `includehigh`, there are only
+    # `length(innerqbounds) - 1` ranges from which to sample. The number of
+    # ranges increases by one for each of `includelow` and `includehigh`.
+    nqranges = length(innerqbounds) - 1 + Int(includelow) + Int(includehigh)
 
     # These are the inner bounds in data space. The intervals/ranges are `[-Inf,
     # bounds_data[1]), [bounds_data[1], bounds_data[2]), …, [bounds_data[end],
