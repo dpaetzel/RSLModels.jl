@@ -619,28 +619,30 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
         println()
     end
 
-    @info "Show examples of two-dimensional condition sets"
-    for (K, rcm) in Iterators.product([1, 4, 9], [0.5f0, 0.8f0])
-        df_ = @subset df_sel_final :DX .== 2 .&&
-                             :rate_coverage_min .== rcm .&&
-                             :K .== K
+    if plots
+        @info "Show examples of two-dimensional condition sets"
+        for (K, rcm) in Iterators.product([1, 4, 9], [0.5f0, 0.8f0])
+            df_ = @subset df_sel_final :DX .== 2 .&&
+                                 :rate_coverage_min .== rcm .&&
+                                 :K .== K
 
-        # TODO Use condsets from below but would need to apply previous filter
-        # first
-        df_[!, :condset] = @. deserialize(
-            path_gencondsets(df_.jobid) * "/condsets/" * df_.sha * ".jls",
-        )
+            # TODO Use condsets from below but would need to apply previous filter
+            # first
+            df_[!, :condset] = @. deserialize(
+                path_gencondsets(df_.jobid) * "/condsets/" * df_.sha * ".jls",
+            )
 
-        local fig = analyse_condsets(df_)
-        wsave(
-            plotsdir(
-                "analyse_gencondsets",
-                savename("ConditionSet", (@dict K rcm), "pdf"),
-            ),
-            fig,
-        )
-        display(fig)
-        println()
+            local fig = analyse_condsets(df_)
+            wsave(
+                plotsdir(
+                    "analyse_gencondsets",
+                    savename("ConditionSet", (@dict K rcm), "pdf"),
+                ),
+                fig,
+            )
+            display(fig)
+            println()
+        end
     end
 
     @info "Saving final condset selection to disk …"
