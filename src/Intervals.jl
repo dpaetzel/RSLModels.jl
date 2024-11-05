@@ -6,6 +6,7 @@ using AutoHashEquals
 using Combinatorics
 using Distributions
 using LinearAlgebra
+using Makie
 using Memoize
 using Mmap
 using Random
@@ -975,6 +976,39 @@ matching matrix directly.
 """
 function overlap_rate_approx(mm::AbstractMatrix{Bool})
     return sum(binomial.(sum(mm; dims=2), 2)) / size(mm, 1)
+end
+
+# TODO Consider to make this a package extension based on Makie
+#
+# See https://docs.julialang.org/en/v1/manual/code-loading/#man-extensions and
+# put something like
+# ```
+# Plots = "Makie"
+# ```
+# into `Project.toml` while putting this into a `Plots` module.
+function Makie.convert_arguments(P::Type{<:Poly}, interval::Interval)
+    if dimensions(interval) != 2
+        error("Plotting only supported for 2D intervals")
+    end
+
+    return convert_arguments(
+        P,
+        Rect(
+            interval.lbound[1],
+            interval.lbound[2],
+            interval.ubound[1] - interval.lbound[1],
+            interval.ubound[2] - interval.lbound[2],
+        ),
+    )
+end
+
+function Makie.convert_arguments(
+    P::Type{<:Poly},
+    intervals::Vector{Interval{Float32}},
+)
+    # Have to use `first` to extract from the one-tuples and then put the vector
+    # of Poly-able stuff into another one-tuple.
+    return (first.(convert_arguments.(P, intervals)),)
 end
 
 end
