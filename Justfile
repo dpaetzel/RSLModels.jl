@@ -4,6 +4,7 @@ now := `date +%s`
 maxdel := "50"
 
 
+# Start a Julia REPL for this project.
 repl:
     @# Interestingly, I need to provide `--interactive` when I provide `-L startup.jl`
     julia --startup-file=no -L startup.jl --project=. --interactive
@@ -11,6 +12,7 @@ repl:
 
 
 
+# Make sure this project's Julia environment is all set up.
 setup:
     #!/usr/bin/env fish
     # Threadsafe(r than the default). This may be run more than once in parallel
