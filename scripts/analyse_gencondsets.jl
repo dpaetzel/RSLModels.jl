@@ -308,6 +308,7 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
     )
     update_theme!(;
         size=(600, 400),
+        figure_padding=0,
         # palette=(; colors=:seaborn_colorblind),
         # https://docs.makie.org/stable/explanations/figure#Matching-figure-and-font-sizes-to-documents
         pt_per_unit=1,
