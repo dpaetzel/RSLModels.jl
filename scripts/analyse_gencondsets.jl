@@ -682,10 +682,11 @@ function analyse_condsets(df)
             # strokecolor=Makie.wong_colors(),
         ),
     )
-    for (i, row) in enumerate(eachrow(df))
+    idxs = gridindices(nrow(df))
+    for (row, idx) in zip(eachrow(df), idxs)
         condset = row.condset
         ax = Axis(
-            fig[div(i - 1, 3), ((i - 1) % 3)];
+            fig[idx...];
             limits=((-0.05, 1.05), (-0.05, 1.05)),
             yticks=([0, 0.5, 1], ["0", "", "1"]),
             xticks=([0, 0.5, 1], ["0", "", "1"]),
@@ -705,4 +706,29 @@ function analyse_condsets(df)
         end
     end
     return fig
+end
+
+"""
+Returns grid indices such that the left corner is left free and there are 3 columns.
+"""
+function gridindices(nelements)
+    ncolumns = 3
+    indices = []
+    # Calculate the number of full rows and the remaining elements.
+    nrows_full, rem_elements = divrem(nelements, ncolumns)
+
+    # Fill full rows first.
+    for row in 1:nrows_full
+        for col in 1:ncolumns
+            push!(indices, (row, col))
+        end
+    end
+
+    # Fill last row with remaining elements.
+    row_last = nrows_full + 1
+    for col in (1 + max(0, ncolumns - rem_elements)):ncolumns
+        push!(indices, (row_last, col))
+    end
+
+    return indices
 end
