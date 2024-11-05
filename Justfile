@@ -9,20 +9,6 @@ repl:
     julia --startup-file=no -L startup.jl --project=. --interactive
 
 
-clean target:
-    # TODO Consider to switch this to a shebang recipe for less ugliness
-    @# If more than {{maxdel}} files, ask for confirmation.
-    @if [[ $(fd --type f --exclude Justfile . {{target}} | wc -l) -gt {{maxdel}} ]]; then \
-        read -p "You are about to delete more than {{maxdel}} files. Type 'yes' to proceed: " confirmation; \
-        if [[ "$confirmation" != "yes" ]]; then \
-            @echo "Aborted."; \
-            @exit 1; \
-        fi; \
-    fi
-
-    mkdir -p ~/.TRASH/{{now}}
-    fd --type f . {{target}} --exec-batch mv {} ~/.TRASH/{{now}}
-    ls ~/.TRASH/{{now}}
 
 
 setup:
