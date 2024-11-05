@@ -689,7 +689,10 @@ function analyse_condsets(df)
             limits=((-0.05, 1.05), (-0.05, 1.05)),
             yticks=([0, 0.5, 1], ["0", "", "1"]),
             xticks=([0, 0.5, 1], ["0", "", "1"]),
-            title=prettyval(:rate_overlap, row.rate_overlap),
+            title=prettyval(
+                :rate_overlap,
+                round.(row.rate_overlap, sigdigits=2),
+            ),
         )
         for cond in condset
             poly!(
