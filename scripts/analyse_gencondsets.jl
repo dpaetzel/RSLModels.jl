@@ -648,6 +648,10 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
     fpath = safesave(fpath_selection(jobids, seed, git), df_sel_final)
     @info "Wrote final selection DataFrame to $fpath ."
 
+    @info "Testing whether condsets can be read from disk …"
+    cs_ = condsets(jobids, seed, git).condset
+    @info "Works."
+
     return nothing
 end
 
@@ -655,10 +659,10 @@ end
 Load the selected condsets for the given job ID, seed (used during selection)
 and `gitdescribe()` info.
 """
-function condsets(jobid, seed, git)
+function condsets(jobids, seed, git)
     # TODO Deduplicate this with code that saves it
 
-    df = DataFrame(CSV.File(fpath_selection(jobid, seed, git)))
+    df = DataFrame(CSV.File(fpath_selection(jobids, seed, git)))
 
     df[!, :condset] = @. deserialize(
         path_gencondsets(df.jobid) * "/condsets/" * df.sha * ".jls",

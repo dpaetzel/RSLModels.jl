@@ -1,7 +1,7 @@
 # This file defines where results are stored.
 
 # Where the output of `gencondsets.jl` for the given job ID is stored.
-path_gencondsets(jobid::String) =
+path_gencondsets(jobid) =
     datadir("sims", savename("gencondsets", Dict(:jobid => jobid)))
 
 # Where the metadata CSV denoting the selection of condsets produced by the
