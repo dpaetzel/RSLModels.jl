@@ -658,22 +658,6 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
     return nothing
 end
 
-"""
-Load the selected condsets for the given job ID, seed (used during selection)
-and `gitdescribe()` info.
-"""
-function condsets(jobids, seed, git)
-    # TODO Deduplicate this with code that saves it
-
-    df = DataFrame(CSV.File(fpath_selection(jobids, seed, git)))
-
-    df[!, :condset] = @. deserialize(
-        path_gencondsets(df.jobid) * "/condsets/" * df.sha * ".jls",
-    )
-
-    return df
-end
-
 function analyse_condsets(df)
     fig = Figure(;
         size=(600, 600),

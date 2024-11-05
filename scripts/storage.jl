@@ -20,3 +20,19 @@ fpath_selection(jobids::Vector{String}, seed, git) =
             savename("df_sel_final", (@dict jobids seed git), "csv"),
         )
     end
+
+"""
+Load the selected condsets for the given job ID, seed (used during selection)
+and `gitdescribe()` info.
+"""
+function condsets(jobids, seed, git)
+    # TODO Deduplicate this with code that saves it
+
+    df = DataFrame(CSV.File(fpath_selection(jobids, seed, git)))
+
+    df[!, :condset] = @. deserialize(
+        path_gencondsets(df.jobid) * "/condsets/" * df.sha * ".jls",
+    )
+
+    return df
+end
