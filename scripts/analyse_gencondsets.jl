@@ -504,7 +504,7 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
     df_sel_final = DataFrame()
     for i in 1:10
         @info "Drawing $i'th condition sets …"
-        nsample = 5
+        nsample = 7
         df_sel_final = @chain df_sel begin
             @groupby [:DX, :rate_coverage_min, :K]
             combine(_) do sdf
@@ -516,9 +516,9 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
                     # samples one from [0.5, Inf].
                     nsample=nsample,
                     innerqbounds=if first(sdf.K) == 1
-                        [0.1]
+                        [0.49 / nsample]
                     else
-                        [0.1, 0.2, 0.3, 0.4, 0.5]
+                        LinRange(0.49 / nsample, 0.49, nsample)
                     end,
                     # Do sample from the [0, 0.1] quantile range.
                     includelow=true,
@@ -675,7 +675,7 @@ end
 
 function analyse_condsets(df)
     fig = Figure(;
-        size=(600, 400),
+        size=(600, 600),
         # TODO Wait for reply on how to combine linestyle with strokecolor
         palette=(;
             linestyle=[:solid, :dash, :dot, :dashdot],
