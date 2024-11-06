@@ -1,13 +1,8 @@
-using AlgebraOfGraphics
-using CSV
-using CairoMakie
 using Makie.GeometryBasics
 using ColorSchemes
-using DataFrames
-using DataFramesMeta
+using CSV
 using Dates
 using Distributions
-using DrWatson
 using KittyTerminalImages
 using LaTeXStrings
 using Logging
@@ -20,20 +15,10 @@ using Tables
 
 # Required for deserialization.
 using RSLModels.Intervals
-
-AOG = AlgebraOfGraphics
+using RSLModels.Experiments
 
 include("gencondsetscriterion.jl")
 include("knndensity.jl")
-include("storage.jl")
-
-function DrWatson._wsave(filename, fig::Figure, args...; kwargs...)
-    return CairoMakie.save(filename, fig)
-end
-
-function DrWatson._wsave(filename, df::DataFrame, args...; kwargs...)
-    return CSV.write(filename, df)
-end
 
 """
 Returns `i` if `bounds[i] <= x < bounds[i+1]`.
@@ -649,7 +634,8 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
     @info "Saving final condset selection to disk …"
     git = gitdescribe()
     fpath = safesave(fpath_selection(jobids, seed, git), df_sel_final)
-    @info "Wrote final selection DataFrame to $fpath ."
+    @info "Wrote final selection DataFrame of $(nrow(df_sel_final)) rows " *
+          "to $fpath ."
 
     @info "Testing whether condsets can be read from disk …"
     cs_ = condsets(jobids, seed, git).condset
