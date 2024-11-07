@@ -346,7 +346,7 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
                 xticks=[1, 10, 20],
             ),
         )
-        wsave(plotsdir("analyse_gencondsets", "FrequencyK.pdf"), fig)
+        safesave(plotsdir("analyse_gencondsets", "FrequencyK.pdf"), fig)
         display(fig)
         println()
     end
@@ -380,7 +380,7 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
                 xlabel=pretty(:K),
             ),
         )
-        wsave(plotsdir("analyse_gencondsets", "FrequencyKSel.pdf"), fig)
+        safesave(plotsdir("analyse_gencondsets", "FrequencyKSel.pdf"), fig)
         display(fig)
         println()
     end
@@ -399,7 +399,10 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
             visual(BoxPlot; whiskerwidth=0.5, marker='+');
             axis=(; ylabel=pretty(:rate_overlap), xlabel=pretty(:K)),
         )
-        wsave(plotsdir("analyse_gencondsets", "BoxPlotRateOverlap.pdf"), fig)
+        safesave(
+            plotsdir("analyse_gencondsets", "BoxPlotRateOverlap.pdf"),
+            fig,
+        )
         display(fig)
         println()
     end
@@ -424,7 +427,7 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
                 xticks=[0.25, 0.5],
             ),
         )
-        wsave(
+        safesave(
             plotsdir(
                 "analyse_gencondsets",
                 "KNNDensityMeanSpreadRateOverlap.pdf",
@@ -469,7 +472,7 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
         # titlevisible=false is ignored, we map :K => prettyval(:K) => "" above
         # to get rid of the superfluous legend title.
         legend!(fig[2, 1], axs; orientation=:horizontal)
-        wsave(
+        safesave(
             plotsdir(
                 "analyse_gencondsets",
                 "ScatterMeanSpreadRateOverlap.pdf",
@@ -499,8 +502,6 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
                     rng,
                     sdf,
                     :rate_overlap;
-                    # Have to sample one more because `sample_quantiles` also
-                    # samples one from [0.5, Inf].
                     nsample=nsample,
                     innerqbounds=if first(sdf.K) == 1
                         # [0.49 / nsample]
@@ -554,7 +555,7 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
             # titlevisible=false is ignored, we map :K => prettyval(:K) => "" above
             # to get rid of the superfluous legend title.
             legend!(fig[2, 1], axs; orientation=:horizontal)
-            wsave(
+            safesave(
                 plotsdir(
                     "analyse_gencondsets",
                     "ScatterVolumeMeanRateOverlap$i.pdf",
@@ -597,7 +598,7 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
         # titlevisible=false is ignored, we map :K => prettyval(:K) => "" above
         # to get rid of the superfluous legend title.
         legend!(fig[2, 1], axs; orientation=:horizontal)
-        wsave(
+        safesave(
             plotsdir(
                 "analyse_gencondsets",
                 "ScatterRateCoverageRateOverlap.pdf",
@@ -609,7 +610,7 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
     end
 
     if plots
-        @info "Show examples of two-dimensional condition sets"
+        @info "Showing examples of two-dimensional condition sets …"
         for (K, rcm) in Iterators.product([1, 4, 9], [0.5f0, 0.8f0])
             df_ = @subset df_sel_final :DX .== 2 .&&
                                  :rate_coverage_min .== rcm .&&
@@ -622,7 +623,7 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
             )
 
             local fig = analyse_condsets(df_)
-            wsave(
+            safesave(
                 plotsdir(
                     "analyse_gencondsets",
                     savename("ConditionSet", (@dict K rcm), "pdf"),
