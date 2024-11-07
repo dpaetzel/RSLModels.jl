@@ -113,16 +113,28 @@ function draw_model(
         x_min=x_min,
         x_max=x_max,
     )
-    local_models = [draw_constantmodel(rng, T) for _ in 1:length(conditions)]
-
-    # Append the default rule. `push!` is faster than other things I tried.
-    push!(conditions, maxgeneral(dims, T; (; x_min, x_max)...))
-    push!(local_models, draw_constantmodel(rng, T; isdefault=true))
-
-    return Model{T}(conditions, local_models; x_min=x_min, x_max=x_max)
+    return draw_model(rng, conditions; (; x_min, x_max)...)
 end
 draw_model(dims::Integer, ::Type{T}=Float32; kwargs...) where {T<:Number} =
     draw_model(Random.default_rng(), dims, T; kwargs...)
+
+function draw_model(
+    rng::AbstractRNG,
+    condset::Vector{Interval{T}};
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
+) where {T<:Number}
+    # Note that this errors if `isempty(condset)` but let's just not have that
+    # ever for now.
+    dims = dimensions(condset[1])
+    local_models = [draw_constantmodel(rng, T) for _ in 1:length(condset)]
+
+    # Append the default rule. `push!` is faster than other things I tried.
+    push!(condset, maxgeneral(dims, T; (; x_min, x_max)...))
+    push!(local_models, draw_constantmodel(rng, T; isdefault=true))
+
+    return Model{T}(condset, local_models; x_min=x_min, x_max=x_max)
+end
 
 function draw_inputs(
     rng::AbstractRNG,
