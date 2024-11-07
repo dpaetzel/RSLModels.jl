@@ -650,11 +650,8 @@ end
 function analyse_condsets(df)
     fig = Figure(;
         size=(600, 600),
-        # TODO Wait for reply on how to combine linestyle with strokecolor
-        palette=(;
-            linestyle=[:solid, :dash, :dot, :dashdot],
-            # strokecolor=Makie.wong_colors(),
-        ),
+        # To combine strokecolor with linestyle have to define a palette.
+        palette=(; linestyle=[:solid, :dash, :dot, :dashdot],),
     )
     idxs = gridindices(nrow(df))
     for (row, idx) in zip(eachrow(df), idxs)
