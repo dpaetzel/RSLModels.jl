@@ -7,6 +7,8 @@ include("plots.jl")
 
 # `seedcs` is short for `seed_condset`.
 function gentasks(jobids; seedcs=1, seed=2, git=nothing, plots=true)
+    set_mytheme!()
+
     if isnothing(git)
         git = gitdescribe()
     end
@@ -33,8 +35,6 @@ function gentasks(jobids; seedcs=1, seed=2, git=nothing, plots=true)
                        :rate_coverage_min .== rcm .&&
                        :K .== K
 
-            @show (K, rcm)
-            @show df_
             local fig = analyse_model(df_)
             safesave(
                 plotsdir("gentasks", savename("Model", (@dict K rcm), "pdf")),
@@ -81,7 +81,19 @@ function analyse_model(rng, df)
         T = Float32
         X = grid([0.0f0, 0.0f0], [1.0f0, 1.0f0], 50)
         y = output_mean(model, X)
-        contourf!(ax, X[1, :], X[2, :], y)
+        # Number of possible combinations of intervals (i.e. number of possible
+        # y values). Each of the `K` rules may or may not match (and the default
+        # rule matches always but the default rule is not part of `row.K`).
+        nlevels = 2^(row.K)
+        contourf!(
+            ax,
+            X[1, :],
+            X[2, :],
+            y;
+            levels=0:(1 / nlevels):1,
+            mode=:relative,
+        )
+        # TODO Use constant interpolation
     end
 
     return fig
