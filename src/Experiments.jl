@@ -17,7 +17,12 @@ using Serialization
 
 using RSLModels.Models: Model
 
-export AOG, path_gencondsets, fpath_selection, fpath_tasks, condsets
+export AOG,
+    path_gencondsets,
+    fpath_selection,
+    fpath_tasks,
+    condsets,
+    csv_header_types_gencondsets
 
 const AOG = AlgebraOfGraphics
 
@@ -74,6 +79,14 @@ function condsets(jobids, seed, git)
     # TODO Deduplicate this with code that saves it
 
     df = DataFrame(CSV.File(fpath_selection(jobids, seed, git)))
+    # Fix types at least for the columns part of `csv_header_types_gencondsets`
+    # (all other columns are not changed). Note that nicer things are probably
+    # possible (e.g. using `CSV.File`'s `header` and `types` kwargs but ordering
+    # of columns may not be what is expected and thus this seems to be the
+    # safest and easiest approach).
+    for (key, val) in pairs(csv_header_types_gencondsets)
+        @transform! df $key = val.($key)
+    end
 
     df[!, :condset] = @. deserialize(
         path_gencondsets(df.jobid) * "/condsets/" * df.sha * ".jls",
@@ -81,5 +94,22 @@ function condsets(jobids, seed, git)
 
     return df
 end
+
+# TODO Sync with gencondsets/_gencondsets
+const csv_header_types_gencondsets::NamedTuple = (;
+    DX=Int,
+    rate_coverage_min=Float32,
+    rate_coverage=Float32,
+    K=Int,
+    volume_mean=Float32,
+    volume_var=Float32,
+    rate_overlap=Float32,
+    mean_beta=Float32,
+    rate_var_beta=Float32,
+    spread_min=Float32,
+    a=Float32,
+    b=Float32,
+    sha=String,
+)
 
 end # module

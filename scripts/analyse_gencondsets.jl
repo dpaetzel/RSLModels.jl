@@ -177,43 +177,16 @@ pretty(var) = L"%$(prettydict[var])"
 prettyval(var, val) = L"%$(prettydict[var]) = %$val"
 prettyval(var) = val -> L"%$(prettydict[var]) = %$val"
 
-# TODO Sync header and types automatedly with _gencondsets.jl/gencondsets.jl
-# (consider putting into storage.jl)
-const csv_header::Vector{Symbol} = [
-    :DX,
-    :rate_coverage_min,
-    :rate_coverage,
-    :K,
-    :volume_mean,
-    :volume_var,
-    :rate_overlap,
-    :mean_beta,
-    :rate_var_beta,
-    :spread_min,
-    :a,
-    :b,
-    :sha,
-]
-const csv_types::Vector{Type} = [
-    Int,      # :DX,
-    Float32,  # :rate_coverage_min,
-    Float32,  # :rate_coverage,
-    Int,      # :K,
-    Float32,  # :volume_mean,
-    Float32,  # :volume_var,
-    Float32,  # :rate_overlap,
-    Float32,  # :mean_beta,
-    Float32,  # :rate_var_beta,
-    Float32,  # :spread_min,
-    Float32,  # :a,
-    Float32,  # :b,
-    String,   # :sha,
-]
-
-function readdata(path; dropcensored=true, verbosity=0)
+function readgencondsets(path; dropcensored=true, verbosity=0)
     df = if isfile(path)
         # Read the file into a DataFrame
-        out = DataFrame(CSV.File(path; header=csv_header, types=csv_types))
+        out = DataFrame(
+            CSV.File(
+                path;
+                header=collect(keys(csv_header_types_gencondsets)),
+                types=collect(values(csv_header_types_gencondsets)),
+            ),
+        )
         if verbosity > 9
             @info "Loaded CSV file $path."
         end
@@ -230,7 +203,13 @@ function readdata(path; dropcensored=true, verbosity=0)
         @showprogress desc = "Loading CSVs …" enabled = verbosity > 9 for f in
                                                                           fnames
             fpath = joinpath(path, f)
-            df = DataFrame(CSV.File(fpath; header=csv_header, types=csv_types))
+            df = DataFrame(
+                CSV.File(
+                    fpath;
+                    header=collect(keys(csv_header_types_gencondsets)),
+                    types=collect(values(csv_header_types_gencondsets)),
+                ),
+            )
             combined_df = vcat(combined_df, df)
         end
 
@@ -239,7 +218,9 @@ function readdata(path; dropcensored=true, verbosity=0)
         end
         combined_df
     else
-        error("readdata: Provided path is neither a file nor a directory: $path")
+        error(
+            "readgencondsets: Provided path is neither a file nor a directory: $path",
+        )
     end
 
     # When generating the data for this, we cancel trials at some number of
@@ -304,7 +285,11 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
     rng = Random.Xoshiro(seed)
 
     dfs =
-        readdata.(path_gencondsets.(jobids); dropcensored=true, verbosity=1000)
+        readgencondsets.(
+            path_gencondsets.(jobids);
+            dropcensored=true,
+            verbosity=1000,
+        )
     # `source=…` adds a column with the JobIDs (required to later retrieve
     # condsets etc.).
     df = vcat(dfs...; cols=:setequal, source=:jobid => jobids)
