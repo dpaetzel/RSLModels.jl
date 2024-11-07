@@ -63,12 +63,14 @@ function draw_constantmodel(
     # Note that as of 2024-07-18 `Uniform` does not respect its type parameter
     # and almost always seems to return `Float64` and we thus transform to `T`
     # manually.
-    mean_out = T(rand(rng, Uniform(zero(T), one(T))))
+    dist_mean = Uniform(zero(T), one(T))
+    mean_out = T(rand(rng, dist_mean))
 
     # TODO Derive more sensible and less arbitrary min and max noise values,
     # e.g. based on coef distribution bounds
     std_noise_out_min = one(T) / 1000
-    std_noise_out = T(rand(rng, Uniform(std_noise_out_min, 0.2)))
+    std_noise_out =
+        T(rand(rng, Uniform(std_noise_out_min, std(dist_mean) / 2)))
     if isdefault
         # If this is a default rule, set its mixing weight to the smallest
         # positive number.
