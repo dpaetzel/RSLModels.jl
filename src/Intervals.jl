@@ -651,6 +651,8 @@ function intersection(interval1::Interval, interval2::Interval)
         end
     end
 end
+intersection(::Nothing, ::Interval) = nothing
+intersection(::Interval, ::Nothing) = nothing
 
 function isempty(nothing)
     return true
