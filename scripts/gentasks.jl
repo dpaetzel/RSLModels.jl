@@ -62,7 +62,6 @@ function analyse_model(rng, df)
         size=(600, 600),
         # To combine strokecolor with linestyle have to define a palette.
         palette=(; linestyle=[:solid, :dash, :dot, :dashdot],),
-        title="uiae",
     )
     idxs = gridindices(nrow(df))
     for (row, idx) in zip(eachrow(df), idxs)
@@ -79,12 +78,15 @@ function analyse_model(rng, df)
         )
 
         T = Float32
-        X = grid([0.0f0, 0.0f0], [1.0f0, 1.0f0], 50)
+        # Quite a lot of points but otherwise we get even more ugly
+        # interpolation artifacts.
+        X = grid([0.0f0, 0.0f0], [1.0f0, 1.0f0], 100)
         y = output_mean(model, X)
         # Number of possible combinations of intervals (i.e. number of possible
         # y values). Each of the `K` rules may or may not match (and the default
         # rule matches always but the default rule is not part of `row.K`).
         nlevels = 2^(row.K)
+        # TODO Constant interpolation would be better visually
         contourf!(
             ax,
             X[1, :],
@@ -93,8 +95,9 @@ function analyse_model(rng, df)
             levels=0:(1 / nlevels):1,
             mode=:relative,
         )
-        # TODO Use constant interpolation
     end
+    # Since all `contourf`s are relative, can use colorbar of any of them.
+    fig[1:2, 4] = Colorbar(fig[1, 1])
 
     return fig
 end
