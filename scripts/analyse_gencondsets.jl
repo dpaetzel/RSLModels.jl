@@ -570,7 +570,7 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
 
     if plots
         @info "Showing examples of two-dimensional condition sets …"
-        for (K, rcm) in Iterators.product([1, 4, 9], [0.5f0, 0.8f0])
+        for (K, rcm) in Iterators.product([4, 9], [0.5f0, 0.8f0])
             df_ = @subset df_sel_final :DX .== 2 .&&
                                  :rate_coverage_min .== rcm .&&
                                  :K .== K
@@ -608,12 +608,15 @@ function analyse_gencondsets(jobids, Ks=[1, 2, 4, 9, 20]; seed=1, plots=true)
 end
 
 function analyse_condsets(df)
+    ncols = 4
+    idxs = gridindices(nrow(df); ncolumns=ncols)
+    # Ugly af but gets the job done.
+    nrows = length(unique(first.(idxs)))
     fig = Figure(;
-        size=(600, 600),
+        size=(200 * ncols, 200 * nrows),
         # To combine strokecolor with linestyle have to define a palette.
         palette=(; linestyle=[:solid, :dash, :dot, :dashdot],),
     )
-    idxs = gridindices(nrow(df))
     for (row, idx) in zip(eachrow(df), idxs)
         condset = row.condset
         ax = Axis(

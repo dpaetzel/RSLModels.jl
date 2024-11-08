@@ -1,8 +1,7 @@
 """
 Returns grid indices such that the left corner is left free and there are 3 columns.
 """
-function gridindices(nelements)
-    ncolumns = 3
+function gridindices(nelements; ncolumns=3)
     indices = []
     # Calculate the number of full rows and the remaining elements.
     nrows_full, rem_elements = divrem(nelements, ncolumns)
