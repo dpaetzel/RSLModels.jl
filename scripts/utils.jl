@@ -2,7 +2,7 @@ using Accessors
 using Combinatorics
 using Distances
 using Distributions
-using FractionalStrat
+# using FractionalStrat
 using LandscapeSimple
 using LinearAlgebra
 using MLFlowUtils
