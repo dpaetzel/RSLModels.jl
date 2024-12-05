@@ -988,20 +988,27 @@ end
 # Plots = "Makie"
 # ```
 # into `Project.toml` while putting this into a `Plots` module.
-function Makie.convert_arguments(P::Type{<:Poly}, interval::Interval)
+"""
+Note that this clamps all intervals to [0, 1] right now.
+"""
+function Makie.convert_arguments(
+    P::Type{<:Poly},
+    interval::Interval{T},
+) where {T<:Number}
     if dimensions(interval) != 2
         error("Plotting only supported for 2D intervals")
     end
 
-    return convert_arguments(
-        P,
-        Rect(
-            interval.lbound[1],
-            interval.lbound[2],
-            interval.ubound[1] - interval.lbound[1],
-            interval.ubound[2] - interval.lbound[2],
-        ),
+    # Deal with infinite intervals by restricting them to the min/max in any
+    # dimension or [0, 1], whatever is less restrictive.
+    interval = clamp(interval, zero(T), one(T))
+    rect = Rect(
+        interval.lbound[1],
+        interval.lbound[2],
+        interval.ubound[1] - interval.lbound[1],
+        interval.ubound[2] - interval.lbound[2],
     )
+    return convert_arguments(P, rect)
 end
 
 function Makie.convert_arguments(
