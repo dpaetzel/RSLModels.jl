@@ -74,6 +74,18 @@ function Interval(
     return Interval{T}(lbound, ubound; lopen=lopen, uopen=uopen)
 end
 
+function Base.convert(
+    ::Type{Interval{T2}},
+    interval::Interval{T1},
+) where {T2<:Number,T1<:Number}
+    return Interval(
+        convert.(T2, interval.lbound),
+        convert.(T2, interval.ubound);
+        lopen=interval.lopen,
+        uopen=interval.uopen,
+    )
+end
+
 function Base.clamp(x::Interval{T}, lo::T, hi::T) where {T<:Number}
     return Interval(
         Base.clamp.(x.lbound, lo, hi),
