@@ -1013,8 +1013,8 @@ end
 
 function Makie.convert_arguments(
     P::Type{<:Poly},
-    intervals::Vector{Interval{Float32}},
-)
+    intervals::Vector{Interval{T}},
+) where {T<:Number}
     # Have to use `first` to extract from the one-tuples and then put the vector
     # of Poly-able stuff into another one-tuple.
     return (first.(convert_arguments.(P, intervals)),)
