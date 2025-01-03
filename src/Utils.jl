@@ -4,8 +4,11 @@ using DataFrames
 using Distributed
 using ProgressMeter
 using Serialization
+using Distributions
 
-export data_coverage,
+export fit_moments,
+    varfromrate,
+    data_coverage,
     data_overlaps,
     data_overlap_pairs,
     data_overlap_mean_norm,
@@ -18,6 +21,44 @@ export data_coverage,
     mjtada,
     onall,
     readstats
+
+"""
+    fit_moments(::Type{Beta}, mean, var)
+
+Estimate the parameters α and β of a Beta distribution using the method of
+moments, given the mean and variance.
+
+
+Note that FP issues may arise for some values (i.e. mean and variance of the
+resulting distribution may deviate slightly from the supplied arguments).
+
+
+```
+julia> m = rand()
+julia> v = rand() * 0.1
+julia> var(fit_moments(Beta, m, v)) ≈ v
+true
+julia> mean(fit_moments(Beta, m, v)) ≈ m
+true
+```
+"""
+function fit_moments(::Type{Beta}, mean, var)
+    common = mean * (1 - mean) / var - 1
+    alpha = common * mean
+    beta = common * (1 - mean)
+
+    return Beta(alpha, beta)
+end
+
+"""
+Given a mean `μ` and a rate, retrieve the variance of a Beta distribution.
+
+For a given mean μ and assuming that ``α ≥ 1, β ≥ 1``, the variance of a Beta
+distribution can only be in ``(0, μ(1-μ) / 3]``.
+"""
+function varfromrate(μ, rate; varmin=1.0f-5)
+    return varmin + rate * (μ * (1 - μ) / 3 - varmin)
+end
 
 function data_overlaps(matching_matrix::AbstractMatrix{Bool})
     @warn "Deprecated; passes through to `nmatch`"
