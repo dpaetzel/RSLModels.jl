@@ -26,8 +26,35 @@ function traversalcount(
     X::AbstractMatrix{T},
 ) where {T<:Number}
     DX, N = size(X)
+
+    if dimensions(interval1) != dimensions(interval2)
+        throw(
+            ArgumentError(
+                "Dimensions of intervals do not match " *
+                "($(dimensions(interval1)) vs. $(dimensions(interval1)))",
+            ),
+        )
+    end
+    if dimensions(interval1) != DX
+        throw(
+            ArgumentError(
+                "Interval and data dimension mismatch " *
+                "($(dimensions(interval1)) vs. $DX)",
+            ),
+        )
+    end
+
     hull_ = hull(interval1, interval2)
-    X_intersect_hull = reduce(hcat, filter(x -> elemof(x, hull_), eachcol(X)))
+    X_intersect_hull = filter(x -> elemof(x, hull_), eachcol(X))
+    # If there are no datapoints in the convex hull, the traversal count is 0.
+    # This check is needed since we hardcode iteration `1:DX` in the for loop
+    # (could work around that by using `eachindex` or something, I guess).
+    if isempty(X_intersect_hull)
+        return 0
+    end
+    # Make a proper matrix out of this.
+    X_intersect_hull = reduce(hcat, X_intersect_hull)
+
     agg = 0
     for d in 1:DX
         # This is not that well-performing (should select columns and not rows
