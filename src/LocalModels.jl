@@ -154,7 +154,7 @@ function AbstractModels.output_mean(
     X::AbstractMatrix{T},
 ) where {T<:Number}
     N = size(X, 2)
-    mean_out = mean(model.dist_out)
+    mean_out = convert(T, mean(model.dist_out))
     return repeat([mean_out], N)
 end
 AbstractModels.output_mean(model::ConstantModel{T}, ::Any) where {T<:Number} =
@@ -193,7 +193,8 @@ function AbstractModels.output_variance(
     model::ConstantModel{T},
     X::AbstractMatrix{T},
 ) where {T<:Number}
-    return repeat([var(model.dist_out)], size(X, 2))
+    var_out = convert(T, var(model.dist_out))
+    return repeat([var_out], size(X, 2))
 end
 
 end
