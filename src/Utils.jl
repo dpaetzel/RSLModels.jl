@@ -50,15 +50,25 @@ function fit_moments(::Type{Beta}, mean, var)
     return Beta(alpha, beta)
 end
 
-"""
-Given a mean `μ` and a rate, retrieve the variance of a Beta distribution.
-
+@doc raw"""
 For a given mean μ and assuming that ``α ≥ 1, β ≥ 1``, the variance of a Beta
-distribution can only be in ``(0, μ(1-μ) / 3]``.
+distribution can only be in ``(0, varmax(μ)]``.
 """
 function varfromrate(μ, rate; varmin=1.0f-5)
-    return varmin + rate * (μ * (1 - μ) / 3 - varmin)
+    return varmin + rate * (varmax(Beta, μ) - varmin)
 end
+
+"""
+Maximally possible variance for a Beta distribution with the given mean.
+
+There are two upper bounds one of which is tight (which one is tight depends on
+whether the mean is below or above 0.5).
+"""
+varmax(::Type{Beta}, μ) =
+# Note that I could check the mean for being `<= 0.5` but I'm lazy right now
+# and don't want to make a mistake when defining when which case is used. I thus
+# rather just take the `min` of the two upper bounds.
+    min(μ^2 * (1 - μ) / (1 + μ), μ * (1 - μ)^2 / (2 - μ))
 
 function data_overlaps(matching_matrix::AbstractMatrix{Bool})
     @warn "Deprecated; passes through to `nmatch`"
