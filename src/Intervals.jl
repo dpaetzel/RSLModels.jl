@@ -762,11 +762,11 @@ function mutate(
 end
 
 """
-    overlap_volume(intervals)
+    intersection_volume(intervals)
 
-Exact (i.e. FP-exact) volume of the overlap of the set of intervals.
+Exact (i.e. FP-exact) volume of the intersection of the set of intervals.
 """
-function overlap_volume(
+function intersection_volume(
     intervals::AbstractVector{Interval{T}},
 ) where {T<:Number}
     DX = dimensions(intervals[1])
@@ -817,7 +817,7 @@ function coverage_rate(
         # once. I.e. subtract covered by at least 2, add covered by at least 3,
         # subtract covered by at least 4, etc.
         for intervals_ in combinations(intervals, K_)
-            vol_uncovered += (-1)^K_ * overlap_volume(intervals_)
+            vol_uncovered += (-1)^K_ * intersection_volume(intervals_)
         end
     end
 
