@@ -470,7 +470,7 @@ function check_matching_matrix(
         else
             error(
                 "some samples are unmatched, add a default rule; unmatched " *
-                "samples are $(X[unmatched, :])",
+                "samples are $(X[:, unmatched])",
             )
         end
     end
