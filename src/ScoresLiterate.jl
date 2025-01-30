@@ -91,11 +91,11 @@ end
 
 dissim_cond = normtraversalcount
 
-function dissim(intervals1, intervals2, X)
+function dissim(intervals1, intervals2, X::AbstractMatrix{T}) where {T<:Real}
     # Build a matrix of all pairwise dissimilarities.
     K1 = length(intervals1)
     K2 = length(intervals2)
-    dissims = fill(Inf, (K1, K2))
+    dissims = fill(convert(T, Inf), (K1, K2))
     for i2 in 1:K2
         for i1 in 1:K1
             dissims[i1, i2] = dissim_cond(intervals1[i1], intervals2[i2], X)
