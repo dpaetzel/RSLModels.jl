@@ -138,6 +138,9 @@ function draw_model(
     dims = dimensions(condset[1])
     local_models = [draw_constantmodel(rng, T) for _ in 1:length(condset)]
 
+    # Make a copy so we don't alter the condset.
+    condset = deepcopy(condset)
+
     # Append the default rule. `push!` is faster than other things I tried.
     push!(condset, maxgeneral(dims, T; (; x_min, x_max)...))
     push!(local_models, draw_constantmodel(rng, T; isdefault=true))
