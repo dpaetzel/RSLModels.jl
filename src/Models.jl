@@ -78,7 +78,7 @@ function draw_model_independent(
     # Append the default rule.
     #
     # First, append a maximally general condition.
-    push!(conditions, maxgeneral(dims, T; (; x_min, x_max)...))
+    push!(conditions, maxgeneral(dims, T; isdefault=true, (; x_min, x_max)...))
     # Then, create a standard normal distribution default rule model
     lomo_default = ConstantModel{T}(
         Normal{T}(zero(T), T(0.2)),
@@ -141,8 +141,12 @@ function draw_model(
     # Make a copy so we don't alter the condset.
     condset = deepcopy(condset)
 
+    if any(getproperty.(condset, :isdefault))
+        error("there already is a default rule")
+    end
+
     # Append the default rule. `push!` is faster than other things I tried.
-    push!(condset, maxgeneral(dims, T; (; x_min, x_max)...))
+    push!(condset, maxgeneral(dims, T; isdefault=true, (; x_min, x_max)...))
     push!(local_models, draw_constantmodel(rng, T; isdefault=true))
 
     return Model{T}(condset, local_models; x_min=x_min, x_max=x_max)
@@ -244,10 +248,10 @@ function draw_data_perrule(
     X = fill(convert(T, NaN), (dims, n))
 
     idx = 1
-    for (cond, lomo) in zip(model.conditions, model.local_models)
+    for cond in model.conditions
         # Sample from each rule uniformly `nperrule` inputs and from the default
         # rule `nperrule + nrem`.
-        nsample = if lomo.isdefault
+        nsample = if cond.isdefault
             ndefrule
         else
             nperrule

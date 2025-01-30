@@ -50,16 +50,21 @@ end
     ubound::Vector{T}
     lopen::BitVector
     uopen::BitVector
+    # Whether this belongs to the default rule (and should thus not undergo
+    # mutation etc.). I could have solved this with subtyping instead but I
+    # think doing it this way leads to fewer changes being required.
+    isdefault::Bool
     function Interval{T}(
         lbound::Vector{T},
         ubound::Vector{T};
+        isdefault::Bool=false,
         lopen::BitVector=falses(length(lbound)),
         uopen::BitVector=falses(length(ubound)),
     ) where {T<:Number}
         # Note that open intervals are allowed to have lower and upper bounds be
         # the same (which results in an empty set).
         return any(lbound .> ubound) ? error("out of order") :
-               new(lbound, ubound, lopen, uopen)
+               new(lbound, ubound, lopen, uopen, isdefault)
     end
 end
 
@@ -68,10 +73,17 @@ end
 function Interval(
     lbound::Vector{T},
     ubound::Vector{T};
+    isdefault::Bool=false,
     lopen::BitVector=falses(length(lbound)),
     uopen::BitVector=falses(length(ubound)),
 ) where {T<:Number}
-    return Interval{T}(lbound, ubound; lopen=lopen, uopen=uopen)
+    return Interval{T}(
+        lbound,
+        ubound;
+        isdefault=isdefault,
+        lopen=lopen,
+        uopen=uopen,
+    )
 end
 
 function Base.convert(
@@ -81,6 +93,7 @@ function Base.convert(
     return Interval(
         convert.(T2, interval.lbound),
         convert.(T2, interval.ubound);
+        isdefault=interval.isdefault,
         lopen=interval.lopen,
         uopen=interval.uopen,
     )
@@ -220,15 +233,21 @@ function volume(; centers, spreads)
 end
 
 """
-The maximally general interval for the given dimensions.
+The maximally general interval for the given dimensions. By default, this is
+chosen to be a default rule.
 """
 function maxgeneral(
     dims::Integer,
     ::Type{T}=Float32;
+    isdefault=true,
     x_min::T=xmin(Float32),
     x_max::T=xmax(Float32),
 ) where {T<:Number}
-    return Interval{T}(repeat([x_min], dims), repeat([x_max], dims))
+    return Interval{T}(
+        repeat([x_min], dims),
+        repeat([x_max], dims);
+        isdefault=isdefault,
+    )
 end
 
 """
