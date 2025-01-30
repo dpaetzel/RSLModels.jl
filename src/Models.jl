@@ -10,8 +10,17 @@ using ..Intervals
 using ..LocalModels
 using ..Parameters
 
-export Model, dimensions, draw_data, draw_model, draw_model_independent, match
-export output, output_dist, output_mean, output_variance
+export Model,
+    dimensions,
+    draw_data,
+    draw_data_perrule,
+    draw_model,
+    draw_model_independent,
+    match,
+    output,
+    output_dist,
+    output_mean,
+    output_variance
 
 # Bind these to shorter names for convenience.
 const xmin = Intervals.xmin
@@ -188,6 +197,76 @@ function draw_data(
         x_max=model.x_max,
         usemmap=usemmap,
     )
+    matching_matrix = match(model, X; usemmap=usemmap)
+    y = AbstractModels.output(
+        rng,
+        model,
+        X;
+        matching_matrix=matching_matrix,
+        usemmap=usemmap,
+    )
+
+    return X, y, matching_matrix
+end
+
+function draw_data_perrule(
+    rng::AbstractRNG,
+    model::Model{T},
+    n::Int;
+    defrulequota=nothing,
+    usemmap=false,
+) where {T<:Real}
+    if usemmap
+        error("usemmap not yet supported for `draw_data_perrule`")
+    end
+
+    dims = dimensions(model)
+    K = length(model.conditions)
+
+    if !isnothing(defrulequota)
+        # Reserve quota for default rule, divide rest between nondefault rules,
+        # add remainder of division to default rule quota.
+        ndefrule = ceil(Int, defrulequota * n)
+        nperrule, nrem = divrem(n - ndefrule, K - 1)
+        ndefrule += nrem
+    else
+        # Same number of data points per rule (including the default rule). If
+        # not divisible, the remaining points are assigned to the default rule.
+        nperrule, nrem = divrem(n, K)
+        ndefrule = nperrule + nrem
+    end
+
+    # Because I'm a suspicious person, I fill with `NaN`s and then check whether
+    # all are overwritten.
+    X = fill(convert(T, NaN), (dims, n))
+
+    idx = 1
+    for (cond, lomo) in zip(model.conditions, model.local_models)
+        # Sample from each rule uniformly `nperrule` inputs and from the default
+        # rule `nperrule + nrem`.
+        nsample = if lomo.isdefault
+            ndefrule
+        else
+            nperrule
+        end
+
+        # I did not get `rand!` to work here due to type issues (maybe due to
+        # the weird type handling of `Distributions.jl`?).
+        for dim in 1:dims
+            X[dim, idx:(idx + nsample - 1)] .= rand(
+                rng,
+                Uniform{T}(cond.lbound[dim], cond.ubound[dim]),
+                nsample,
+            )
+        end
+
+        idx = idx + nsample
+    end
+    # Because I'm a suspicious person, I fill with `NaN`s and then check whether
+    # all are overwritten.
+    @assert !any(isnan.(X))
+    # TODO Consider to shuffle X but probably leave that to user
+
     matching_matrix = match(model, X; usemmap=usemmap)
     y = AbstractModels.output(
         rng,
