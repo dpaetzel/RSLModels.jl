@@ -110,7 +110,7 @@ function run_bestkfork(rng::AbstractRNG, index; name_run=missing)
                 Xtrain;
                 spread_min=spread_min,
             )
-            model, M = fitlocal(conditions, Xtrain, ytrain)
+            model, M = fitmodel(conditions, Xtrain, ytrain)
             nmae_train = nmae(output(model, Xtrain), ytrain)
             mae_train = mae(output(model, Xtrain), ytrain)
             rmse_train = mae(output(model, Xtrain), ytrain)

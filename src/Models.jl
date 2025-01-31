@@ -16,6 +16,7 @@ export Model,
     draw_data_perrule,
     draw_model,
     draw_model_independent,
+    fitmodel,
     match,
     output,
     output_dist,
@@ -477,6 +478,83 @@ function check_matching_matrix(
                 "samples are $(X[:, unmatched])",
             )
         end
+    end
+end
+
+"""
+Given a condition set and training data, fit local models using MLE (one MLE per
+local model), then fit mixing weights using the inverse variance heuristic from
+(Drugowitsch, 2008). Also returns the matching matrix (second element of the
+returned tuple).
+
+For conditions not fulfilled by any data points, a standard normal is used (this
+goes well with assuming that outputs are standardized).
+
+```julia
+julia> using RSLModels.Intervals;
+julia> DX, N = 2, 100;
+julia> X, y = Float32.(rand(DX, N)), Float32.(rand(N));
+julia> _, condset = draw_intervals(DX);
+julia> model, M = fitmodel(condset, X, y)
+```
+"""
+function fitmodel(
+    condset::Vector{Interval{T}},
+    X::AbstractMatrix{T},
+    y::AbstractVector{T};
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
+    # TODO Consider to use nmatch_min here
+) where {T<:Real}
+    DX, N = size(X)
+    K = length(condset)
+
+    # You can never be too sure.
+    condset = deepcopy(condset)
+
+    M = Matrix{Bool}(undef, N, K)
+    dists_out = []
+    for idx in eachindex(condset)
+        # TODO Cache matching matrix
+        M[:, idx] .= elemof(X, condset[idx])
+        y_matched = view(y, M[:, idx])
+        # Use a standard normal for conditions not fulfilled by any data points.
+        dist_out = if isempty(y_matched)
+            Normal(0.0, 1.0)
+        else
+            fit_mle(Normal, y_matched)
+        end
+        push!(dists_out, dist_out)
+    end
+
+    # Inverse variance–based mixing (see drugowitsch2008b).
+    vars = convert.(T, var.(dists_out))
+    coefs_mix = 1 ./ vars
+    # Fix NaN stemming from zero variance (which can occur if all training data
+    # points that a rule matches have the same `y`).
+    coefs_mix[.!ismissing.(vars) .&& iszero.(vars)] .= convert(T, Inf)
+
+    lmodels = ConstantModel{T}.(dists_out, coefs_mix, false)
+
+    # Append the default rule.
+    checknodefaultrule(condset)
+    push!(condset, maxgeneral(DX; isdefault=true, x_min=x_min, x_max=x_max))
+    # TODO Performance: Do not recompute this everytime, this is constant
+    push!(
+        lmodels,
+        ConstantModel{T}(fit_mle(Normal, y), nextfloat(zero(T)), true),
+    )
+
+    return Models.Model{T}(condset, lmodels; x_min=x_min, x_max=x_max), M
+end
+
+function checknodefaultrule(g)
+    if any(getproperty.(g, :isdefault))
+        throw(
+            ArgumentError(
+                "not continuing due to condset containing default rule(s)",
+            ),
+        )
     end
 end
 

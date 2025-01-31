@@ -39,41 +39,6 @@ end
 draw_conditions(K, X; spread_min) =
     draw_conditions(Random.default_rng(), K, X; (; spread_min)...)
 
-function fitlocal(conditions::AbstractVector{Interval{T}}, X::XType, y::YType)
-    DX, N = size(X)
-
-    K = length(conditions)
-
-    M = Matrix{Bool}(undef, N, K)
-    dists_out = []
-    for idx in eachindex(conditions)
-        M[:, idx] .= elemof(X, conditions[idx])
-        y_matched = view(y, M[:, idx])
-        # Note that due to how conditions are sampled based on training data
-        # points we can be sure that:
-        @assert length(y_matched) > 0
-        # Note that `Distributions.jl` has considerable type problems as of
-        # 2024-07-20 and you have to be super careful: This actually throws away
-        # type information about `y_matched` and always reverts to `Float64` for
-        # the `Normal` and its parameters. Let's not make a fuzz and simply
-        # convert the types to `T`.
-        dist_out = fit_mle(Normal, y_matched)
-        dist_out = Normal{T}(T(dist_out.μ), T(dist_out.σ))
-        push!(dists_out, dist_out)
-    end
-
-    # Inverse variance–based mixing (see drugowitsch2008b).
-    vars = var.(dists_out)
-    coefs_mix = 1 ./ vars
-    # Fix NaN stemming from zero variance (which can occur if all training data
-    # points that a rule matches have the same `y`).
-    coefs_mix[.!ismissing.(vars) .&& iszero.(vars)] .= Inf
-
-    lmodels = ConstantModel{T}.(dists_out, coefs_mix, false)
-
-    return Models.Model{T}(conditions, lmodels), M
-end
-
 function cached(f, fname::String, args::NamedTuple; dname="cache")
     h4sh = string(hash(args); base=16)
     fpath = "$dname/$(h4sh)_$fname.jls"
