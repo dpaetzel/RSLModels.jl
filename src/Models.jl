@@ -524,6 +524,12 @@ function fitmodel(
         else
             fit_mle(Normal, y_matched)
         end
+        # Note that `Distributions.jl` has considerable type problems as of
+        # 2024-07-20 and you have to be super careful: This actually throws away
+        # type information about `y_matched` and always reverts to `Float64` for
+        # the `Normal` and its parameters. Let's not make a fuzz and simply
+        # convert the types to `T`.
+        dist_out = Normal{T}(T(dist_out.μ), T(dist_out.σ))
         push!(dists_out, dist_out)
     end
 
@@ -539,11 +545,12 @@ function fitmodel(
     # Append the default rule.
     checknodefaultrule(condset)
     push!(condset, maxgeneral(DX; isdefault=true, x_min=x_min, x_max=x_max))
-    # TODO Performance: Do not recompute this everytime, this is constant
-    push!(
-        lmodels,
-        ConstantModel{T}(fit_mle(Normal, y), nextfloat(zero(T)), true),
-    )
+    # Fit the default rule local model to all unmatched training data points.
+    idx_unmatched = findall(row -> all(==(0), row), eachrow(M))
+    dist_defrule = fit_mle(Normal, y[idx_unmatched])
+    # Fix types, see above note.
+    dist_defrule = Normal{T}(T(dist_defrule.μ), T(dist_defrule.σ))
+    push!(lmodels, ConstantModel{T}(dist_defrule, nextfloat(zero(T)), true))
 
     return Models.Model{T}(condset, lmodels; x_min=x_min, x_max=x_max), M
 end
