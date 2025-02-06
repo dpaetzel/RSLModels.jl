@@ -547,7 +547,12 @@ function fitmodel(
     push!(condset, maxgeneral(DX; isdefault=true, x_min=x_min, x_max=x_max))
     # Fit the default rule local model to all unmatched training data points.
     idx_unmatched = findall(row -> all(==(0), row), eachrow(M))
-    dist_defrule = fit_mle(Normal, y[idx_unmatched])
+    # If there is no unmatched data, fit the default rule on all the data.
+    dist_defrule = if isempty(idx_unmatched)
+        fit_mle(Normal, y)
+    else
+        fit_mle(Normal, y[idx_unmatched])
+    end
     # Fix types, see above note.
     dist_defrule = Normal{T}(T(dist_defrule.μ), T(dist_defrule.σ))
     push!(lmodels, ConstantModel{T}(dist_defrule, nextfloat(zero(T)), true))
