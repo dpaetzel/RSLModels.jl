@@ -518,9 +518,8 @@ function fitmodel(
         # TODO Cache matching matrix
         M[:, idx] .= elemof(X, condset[idx])
         y_matched = view(y, M[:, idx])
-        # Use a standard normal for conditions not fulfilled by any data points.
-        dist_out = if isempty(y_matched)
-            Normal(0.0, 1.0)
+        dist_out = if length(y_matched) < 2
+            error("some condition matches less than 2 data points")
         else
             fit_mle(Normal, y_matched)
         end
