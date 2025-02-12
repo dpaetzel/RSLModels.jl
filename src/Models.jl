@@ -219,12 +219,18 @@ function draw_inputs(
         sort!(idxs_dontchange)
         idxs_changeable = setdiff(axes(M, 1), idxs_dontchange)
 
+        # Note that `idxs_changeable` may run out before this loop is done. If
+        # this happens then `sample` throws an error.
         for (k, nmissing) in rules_notenough
             # We're fixing this condition's match vector right now.
             cond = model.conditions[k]
 
             # We sample indices into idxs_changeable to spare some compute when
             # deleting.
+            #
+            # Note that `idxs_changeable` may run out before this loop is done.
+            # `sample` will then throw an error because sampling from an empty
+            # collection is undefined.
             idxs_idxs = sample(
                 rng,
                 eachindex(idxs_changeable),
@@ -318,6 +324,8 @@ function draw_data_perrule(
     minperrule=0,
     usemmap=false,
 ) where {T<:Real}
+    error("draw_data_perrule is flawed right now")
+
     if usemmap
         error("usemmap not yet supported for `draw_data_perrule`")
     end
