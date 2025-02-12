@@ -34,8 +34,8 @@ y2 = output(Random.Xoshiro(seed), model, X; usemmap=false)
 @test all(y1 .== y2)
 
 seed = 1122
-X1 = Models.draw_inputs(Random.Xoshiro(seed), 7, 200; usemmap=true)
-X2 = Models.draw_inputs(Random.Xoshiro(seed), 7, 200; usemmap=false)
+X1 = Models.draw_inputs(Random.Xoshiro(seed), model, 200; usemmap=true)
+X2 = Models.draw_inputs(Random.Xoshiro(seed), model, 200; usemmap=false)
 @test all(X1 .== X2)
 
 @testset "Model output types" begin
@@ -45,7 +45,7 @@ X2 = Models.draw_inputs(Random.Xoshiro(seed), 7, 200; usemmap=false)
 
         n = 100
 
-        @test Models.draw_inputs(dims, n, T) isa AbstractMatrix{T}
+        @test Models.draw_inputs(model, n) isa AbstractMatrix{T}
         X, y, matching_matrix = draw_data(model, n)
         @test X isa AbstractMatrix{T}
         @test y isa AbstractVector{T}
@@ -70,5 +70,25 @@ end
         @test size(output_dist(model, X)) == (n,)
         @test size(output_mean(model, X)) == (n,)
         @test size(output_variance(model, X)) == (n,)
+    end
+end
+
+# Check whether minperrule is respected.
+
+rng = Random.Xoshiro(2)
+for _ in 1:100
+    dgp = draw_model(rng, 2)
+
+    X, y, M = draw_data(rng, dgp, (nrules_ndef(dgp) + 1) * 2; minperrule=2)
+
+    for mcol in eachcol(M)
+        @test count(mcol) >= 2
+    end
+
+    X, y, M =
+        draw_data_perrule(rng, dgp, (nrules_ndef(dgp) + 1) * 2; minperrule=2)
+
+    for mcol in eachcol(M)
+        @test count(mcol) >= 2
     end
 end

@@ -18,6 +18,7 @@ export Model,
     draw_model_independent,
     fitmodel,
     match,
+    nrules_ndef,
     output,
     output_dist,
     output_mean,
@@ -50,6 +51,11 @@ const xmax = Intervals.xmax
     end
 end
 
+"""
+Number of nondefault rules in the model.
+"""
+nrules_ndef(model) = count(c -> !c.isdefault, model.conditions)
+
 function Intervals.dimensions(model::Model)
     return Intervals.dimensions(model.conditions[1])
 end
@@ -65,6 +71,7 @@ function draw_model_independent(
     x_min::T=xmin(T),
     x_max::T=xmax(T),
 ) where {T<:Number}
+    @warn "Gotta check in `draw_model_independent` whether K is correctly used"
     # Generate random points in input space that the intervals should cover.
     xs = [rand(rng, T, dims) for _ in 1:K]
 
@@ -155,13 +162,25 @@ end
 
 function draw_inputs(
     rng::AbstractRNG,
-    dims::Integer,
-    n::Int=Parameters.n(dims),
-    ::Type{T}=Float32;
+    model::Model{T},
+    n::Int=Parameters.n(dimensions(model));
+    minperrule=0,
     x_min=xmin(T),
     x_max=xmax(T),
     usemmap=false,
 ) where {T<:Number}
+    K = nrules_ndef(model)
+    if minperrule * K > n
+        throw(
+            ArgumentError(
+                "minperrule=$minperrule constraint unfulfillable for n=$n " *
+                "and $K nondefault rules",
+            ),
+        )
+    end
+
+    dims = dimensions(model)
+
     X = if usemmap
         (path_X, io_X) = mktemp()
         mmap(io_X, Matrix{T}, (dims, n))
@@ -169,14 +188,78 @@ function draw_inputs(
         Matrix{T}(undef, (dims, n))
     end
     rand!(rng, Uniform{T}(x_min, x_max), X)
+
+    if minperrule > 0
+        M = elemof(X, model.conditions)
+
+        # Go over all rules and choose for each minperrule data points that it
+        # matches at random.
+        #
+        # Store for each rule matching not enough data points its index and how
+        # many it's missing.
+        rules_notenough::Dict{Int,Int} = Dict{Int,Int}()
+        # Store data points that we don't want to change to ensure that we don't
+        # mess up rules that match enough by resampling.
+        idxs_dontchange::Vector{Int} = []
+        for (k, idxs) in enumerate(findall.(eachcol(M)))
+            if length(idxs) > minperrule
+                append!(
+                    idxs_dontchange,
+                    sample(rng, idxs, minperrule; replace=false),
+                )
+            else
+                # Append all if we don't have enough anyways.
+                append!(idxs_dontchange, idxs)
+                # Remember how many were missing for this rule.
+                push!(rules_notenough, (k => minperrule - length(idxs)))
+            end
+        end
+
+        unique!(idxs_dontchange)
+        sort!(idxs_dontchange)
+        idxs_changeable = setdiff(axes(M, 1), idxs_dontchange)
+
+        for (k, nmissing) in rules_notenough
+            # We're fixing this condition's match vector right now.
+            cond = model.conditions[k]
+
+            # We sample indices into idxs_changeable to spare some compute when
+            # deleting.
+            idxs_idxs = sample(
+                rng,
+                eachindex(idxs_changeable),
+                nmissing;
+                replace=false,
+            )
+            # Get the indexes into X.
+            idxs = idxs_changeable[idxs_idxs]
+            # Update idxs_changeable.
+            deleteat!(idxs_changeable, sort(idxs_idxs))
+
+            # Sample from the condition's area and write into X.
+            for idx in idxs
+                for d in 1:dims
+                    rand!(
+                        rng,
+                        Uniform{T}(cond.lbound[d], cond.ubound[d]),
+                        view(X, d, idx),
+                    )
+                end
+            end
+        end
+    end
+
+    # Just a sanity check.
+    M = elemof(X, model.conditions)
+    @assert all(>=(minperrule), count.(eachcol(M)))
+
     return X
 end
 draw_inputs(
-    dims::Integer,
-    n::Int=Parameters.n(dims),
-    ::Type{T}=Float32;
+    model::Model{T},
+    n::Int=Parameters.n(dims);
     kwargs...,
-) where {T<:Number} = draw_inputs(Random.default_rng(), dims, n, T; kwargs...)
+) where {T<:Number} = draw_inputs(Random.default_rng(), model, n; kwargs...)
 
 function match(
     model::Model{T},
@@ -186,24 +269,34 @@ function match(
     return elemof(X, model.conditions; usemmap=usemmap)
 end
 
-function draw_data(model::Model{T}, n::Int; usemmap=false) where {T<:Number}
-    return draw_data(Random.default_rng(), model, n; usemmap=usemmap)
+function draw_data(
+    model::Model{T},
+    n::Int;
+    minperrule=0,
+    usemmap=false,
+) where {T<:Number}
+    return draw_data(
+        Random.default_rng(),
+        model,
+        n;
+        (; minperrule, usemmap)...,
+    )
 end
 
 function draw_data(
     rng::AbstractRNG,
     model::Model{T},
     n::Int;
+    minperrule=0,
     usemmap=false,
 ) where {T<:Number}
     X = draw_inputs(
         rng,
-        dimensions(model),
-        n,
-        T;
+        model,
+        n;
         x_min=model.x_min,
         x_max=model.x_max,
-        usemmap=usemmap,
+        (; minperrule, usemmap)...,
     )
     matching_matrix = match(model, X; usemmap=usemmap)
     y = AbstractModels.output(
@@ -222,6 +315,7 @@ function draw_data_perrule(
     model::Model{T},
     n::Int;
     defrulequota=nothing,
+    minperrule=0,
     usemmap=false,
 ) where {T<:Real}
     if usemmap
@@ -229,19 +323,30 @@ function draw_data_perrule(
     end
 
     dims = dimensions(model)
-    K = length(model.conditions)
+    K = nrules_ndef(model)
+    Kall = length(model.conditions)
 
     if !isnothing(defrulequota)
         # Reserve quota for default rule, divide rest between nondefault rules,
         # add remainder of division to default rule quota.
         ndefrule = ceil(Int, defrulequota * n)
-        nperrule, nrem = divrem(n - ndefrule, K - 1)
+        nperrule, nrem = divrem(n - ndefrule, K)
         ndefrule += nrem
     else
         # Same number of data points per rule (including the default rule). If
         # not divisible, the remaining points are assigned to the default rule.
-        nperrule, nrem = divrem(n, K)
+        nperrule, nrem = divrem(n, Kall)
         ndefrule = nperrule + nrem
+    end
+
+    if nperrule < minperrule
+        throw(
+            ArgumentError(
+                "unfulfillable minperrule=$minperrule constraint for " *
+                "defrulequota=$defrulequota, $K nondefault rules, $Kall " *
+                "rules total and n=$n",
+            ),
+        )
     end
 
     # Because I'm a suspicious person, I fill with `NaN`s and then check whether
@@ -310,11 +415,11 @@ function AbstractModels.output(
 ) where {T<:Number}
     N = size(X, 2)
     models = model.local_models
-    K = length(models)
+    Kall = length(models)
 
     # Note that we reuse these for each data point.
-    outs = Vector{T}(undef, K)
-    mixs = Vector{T}(undef, K)
+    outs = Vector{T}(undef, Kall)
+    mixs = Vector{T}(undef, Kall)
 
     y = if usemmap
         (path_y, io_y) = mktemp(tempdir())
@@ -326,7 +431,7 @@ function AbstractModels.output(
     # Note that this duplicates code somewhat from `mixing` (see below).
     # TODO Resolve duplication with `mixing`
     for n in 1:N
-        for k in 1:K
+        for k in 1:Kall
             outs[k] = AbstractModels.output(rng, models[k], X[:, n])
             mixs[k] = models[k].coef_mix * matching_matrix[n, k]
         end
@@ -507,12 +612,12 @@ function fitmodel(
     # TODO Consider to use nmatch_min here
 ) where {T<:Real}
     DX, N = size(X)
-    K = length(condset)
+    Kall = length(condset)
 
     # You can never be too sure.
     condset = deepcopy(condset)
 
-    M = Matrix{Bool}(undef, N, K)
+    M = Matrix{Bool}(undef, N, Kall)
     dists_out = []
     for idx in eachindex(condset)
         # TODO Cache matching matrix
