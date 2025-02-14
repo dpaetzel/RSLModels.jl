@@ -107,3 +107,20 @@ rate_coverage, intervals1 = draw_intervals(Random.Xoshiro(1), dim)
 rate_coverage, intervals2 =
     draw_intervals(Random.Xoshiro(1), dim; usemmap=true)
 @test all(intervals1 .== intervals2)
+
+# Check the `minincl` variant of `draw_interval`.
+for seed in 1:30
+    for dims in [1, 2, 3, 5]
+        let rng = Random.Xoshiro(seed),
+            N = 50,
+            X = convert.(Float32, rand(rng, dims, N)),
+            idx = sample(rng, 1:N),
+            x = X[:, idx],
+            minincl = 3,
+            intrvl = draw_interval(rng, x, X, minincl)
+
+            @test elemof(x, intrvl)
+            @test count(elemof(X, intrvl)) >= minincl
+        end
+    end
+end

@@ -302,16 +302,11 @@ function draw_data(
         n;
         x_min=model.x_min,
         x_max=model.x_max,
-        (; minperrule, usemmap)...,
+        minperrule,
+        usemmap,
     )
     matching_matrix = match(model, X; usemmap=usemmap)
-    y = AbstractModels.output(
-        rng,
-        model,
-        X;
-        matching_matrix=matching_matrix,
-        usemmap=usemmap,
-    )
+    y = AbstractModels.output(rng, model, X; matching_matrix, usemmap)
 
     return X, y, matching_matrix
 end

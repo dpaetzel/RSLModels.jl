@@ -371,6 +371,25 @@ function draw_center(
     return draw_center.(rng, x, spread; x_min=x_min, x_max=x_max)
 end
 
+"""
+    draw_interval([rng, ]x; <keyword arguments>)
+    draw_interval([rng, ]x, X, minincl; <keyword arguments>)
+
+The first variant draws an interval containing `x` based on the distributions
+defined by the keyword arguments.
+
+The second variant draws an interval at least containing the `minincl` points in
+`X` that are closest to `x`. If `X` contains `x` (it probably does in many use
+cases) then the interval will contain `x` and at least `minincl` more points
+from `X`.
+
+# TODOs
+
+“At least” because intervals are axis-parallel and the current sloppy
+implementation may thus include additional points.
+"""
+function draw_interval end
+
 function draw_interval(
     x::AbstractVector{T};
     spread_min::T=0.0f0,
@@ -382,11 +401,11 @@ function draw_interval(
     return draw_interval(
         Random.default_rng(),
         x;
-        spread_min=spread_min,
-        spread_max=spread_max,
-        params_spread=params_spread,
-        x_min=x_min,
-        x_max=x_max,
+        spread_min,
+        spread_max,
+        params_spread,
+        x_min,
+        x_max,
     )
 end
 
@@ -412,6 +431,38 @@ function draw_interval(
     center = draw_center(rng, x, spread; x_min=x_min, x_max=x_max)
 
     return Interval(center - spread, center + spread)
+end
+
+function draw_interval(
+    rng::AbstractRNG,
+    x::AbstractVector{T},
+    X::AbstractMatrix{T},
+    minincl::Int,
+) where {T<:Number}
+    dims = size(x, 1)
+
+    distances = norm.(eachcol(x .- X))
+
+    # `PartialQuickSort` receives an index (or a range of indices) for which
+    # it then computes the values lying there in a hypothetical sorted
+    # array. I.e. performs just enough of quick sort to be sure what would
+    # be at these indexes in the sorted array.
+    idxs = sortperm(distances; alg=PartialQuickSort(1:minincl))[1:minincl]
+    xs = X[:, idxs]
+
+    # Compute the minimum interval containing the points.
+    interval = Interval(
+        vec(minimum(xs; dims=2)),
+        vec(maximum(xs; dims=2));
+        lopen=falses(dims),
+        uopen=falses(dims),
+        isdefault=false,
+    )
+
+    # TODO Make this a test
+    @assert all(elemof(xs, interval))
+
+    return interval
 end
 
 """
