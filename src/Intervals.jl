@@ -61,10 +61,17 @@ end
         lopen::BitVector=falses(length(lbound)),
         uopen::BitVector=falses(length(ubound)),
     ) where {T<:Number}
-        # Note that open intervals are allowed to have lower and upper bounds be
-        # the same (which results in an empty set).
-        return any(lbound .> ubound) ? error("out of order") :
-               new(lbound, ubound, lopen, uopen, isdefault)
+        if axes(lbound) != axes(ubound) ||
+           axes(lbound) != axes(lopen) ||
+           axes(lbound) != axes(uopen)
+            return error("different axes in interval bounds or opens")
+            # Note that open intervals are allowed to have lower and upper bounds be
+            # the same (which results in an empty set).
+        elseif any(lbound .> ubound)
+            return error("out of order interval")
+        else
+            return new(lbound, ubound, lopen, uopen, isdefault)
+        end
     end
 end
 
@@ -77,13 +84,7 @@ function Interval(
     lopen::BitVector=falses(length(lbound)),
     uopen::BitVector=falses(length(ubound)),
 ) where {T<:Number}
-    return Interval{T}(
-        lbound,
-        ubound;
-        isdefault=isdefault,
-        lopen=lopen,
-        uopen=uopen,
-    )
+    return Interval{T}(lbound, ubound; isdefault, lopen, uopen)
 end
 
 function Base.convert(
@@ -110,7 +111,46 @@ function elemof(x, interval::Nothing)
     return false
 end
 
-function elemof(x::AbstractVector{T}, interval::Interval{T}) where {T<:Number}
+"""
+Unsafe but more performant version of `elemof`. Does not check bounds when
+iterating over dimensions. You have to make sure yourself that `checkaxes(x,
+interval)`.
+"""
+@inline function _elemof(
+    x::AbstractVector{T},
+    interval::Interval{T},
+) where {T<:Number}
+    # Note that the `@inbounds` *should* be ok for the interval things because
+    # the interval constructor ensures that all fields have the same axes.
+
+    # This has been made enormously ugly by the fact that I need to allow for
+    # closed/open options at the bound level.
+    for dim in 1:dimensions(interval)
+        # If the lower bound is truly greater than the value then we're always
+        # false (independent of whether the interval is open or not).
+        if @inbounds interval.lbound[dim] > x[dim]
+            return false
+        end
+        # If the interval is open, further check for equality.
+        if @inbounds interval.lopen[dim] && interval.lbound[dim] == x[dim]
+            return false
+        end
+
+        if @inbounds interval.ubound[dim] < x[dim]
+            return false
+        end
+        if @inbounds interval.uopen[dim] && interval.ubound[dim] == x[dim]
+            return false
+        end
+    end
+    return true
+end
+
+# Adding @inline actually seems to half `elemof(X, interval)` performance?!
+@inline function elemof(
+    x::AbstractVector{T},
+    interval::Interval{T},
+) where {T<:Number}
     # This has been made enormously ugly by the fact that I need to allow for
     # closed/open options at the bound level.
     for dim in 1:dimensions(interval)
@@ -134,23 +174,48 @@ function elemof(x::AbstractVector{T}, interval::Interval{T}) where {T<:Number}
     return true
 end
 
+checkaxes(X::AbstractMatrix, interval::Interval) =
+    axes(X, 1) == axes(interval.lbound, 1) ? nothing :
+    error("axes do not match")
+
+checkaxes(x::AbstractVector, interval::Interval) =
+    axes(x, 1) == axes(interval.lbound, 1) ? nothing :
+    error("axes do not match")
+
+checkaxes(X::AbstractMatrix, intervals::Vector) =
+    all(
+        Ref(axes(X, 1)) .== axes.([intrvl.lbound for intrvl in intervals], 1),
+    ) ? nothing : error("axes do not match")
+
 function elemof(
     X::AbstractMatrix{T},
     interval::Interval{T};
     usemmap=false,
 ) where {T<:Number}
-    N = size(X, 2)
-    # TODO Return the handle as well so it can be closed (same for all other
-    # mmap usages)
+    # This has almost no performance penalty but allows me to use `@inbounds`
+    # and unsafe `_elemof` below.
+    checkaxes(X, interval)
+
+    axisN = axes(X, 2)
+
     if usemmap
+        # TODO Return the handle as well so it can be closed (same for all other
+        # mmap usages)
+        @error """Since I switched to `@inbounds` and want to create `out`
+               safely, I would change the `mmap` call but since I don't use that
+               right now anyways, I'll defer it to future David, if he needs
+               it."""
+        error("memmap not supported any more (see comment)")
         (path_out, io_out) = mktemp(tempdir())
         out = mmap(io_out, Vector{Bool}, N)
     else
-        out = Array{Bool}(undef, N)
+        out = similar(Array{Bool}, axisN)
     end
-    for n in 1:N
-        out[n] = elemof(view(X, :, n), interval)
+
+    for n in axisN
+        @inbounds out[n] = _elemof(view(X, :, n), interval)
     end
+
     return out
 end
 
@@ -159,21 +224,30 @@ function elemof(
     intervals::AbstractVector{Interval{T}};
     usemmap=false,
 ) where {T<:Number}
-    N = size(X, 2)
-    K = length(intervals)
+    # This has almost no performance penalty but allows me to use `@inbounds`
+    # and unsafe `_elemof` below.
+    checkaxes(X, intervals)
+
+    axisN = axes(X, 2)
+    axisK = eachindex(intervals)
 
     if usemmap
+        @error """Since I switched to `@inbounds` and want to create `out`
+               safely, I would change the `mmap` call but since I don't use that
+               right now anyways, I'll defer it to future David, if he needs
+               it."""
+        error("memmap not supported any more (see comment)")
         (path_out, io_out) = mktemp(tempdir())
         out = mmap(io_out, Matrix{Bool}, (N, K))
     else
-        out = Matrix{Bool}(undef, N, K)
+        out = similar(Array{Bool}, (axisN, axisK))
     end
 
     # Outer loop should go over columns and inner loop over rows. See
     # https://docs.julialang.org/en/v1/manual/performance-tips/#man-performance-column-major
-    for k in 1:K
-        for n in 1:N
-            out[n, k] = elemof(view(X, :, n), intervals[k])
+    for k in axes(out, 2)
+        for n in axes(out, 1)
+            @inbounds out[n, k] = _elemof(view(X, :, n), intervals[k])
         end
     end
     return out
@@ -189,9 +263,12 @@ function elemof!(
     X::AbstractMatrix{T},
     interval::Interval{T},
 ) where {T<:Number}
-    N = size(X, 2)
-    for n in 1:N
-        out[n] = elemof(view(X, :, n), interval)
+    checkaxes(X, interval)
+    @assert axes(out, 1) == axes(X, 2)
+
+    axisN = axes(X, 2)
+    for n in axisN
+        @inbounds out[n] = _elemof(view(X, :, n), interval)
     end
     return nothing
 end
