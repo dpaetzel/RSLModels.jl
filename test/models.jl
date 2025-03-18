@@ -2,13 +2,13 @@ using Distributions
 using RSLModels.Models
 using Random
 
-dim = 3
-model = draw_model(dim)
+dims = 5
+model = draw_model(dims)
 
 T = Float32
 N = 100
 K = length(model.conditions)
-X = rand(T, dim, N)
+X = rand(T, dims, N)
 
 @test size(output(model, X)) == (N,)
 @test size(output_mean(model, X)) == (N,)
@@ -45,13 +45,13 @@ y2 = output(Random.Xoshiro(seed), model, X)
 
         n = 100
 
-        @test Models.draw_inputs(model, n) isa AbstractMatrix{T}
-        X, y, matching_matrix = draw_data(model, n)
+        @test Models.drawinputs(model, n) isa AbstractMatrix{T}
+        X, y, matching_matrix = drawdata(model, n)
         @test X isa AbstractMatrix{T}
         @test y isa AbstractVector{T}
         @test matching_matrix isa AbstractMatrix{Bool}
 
-        X = rand(T, dim, N)
+        X = rand(T, dims, N)
         @test output(model, X) isa AbstractVector{T}
         @test output_dist(model, X) isa AbstractVector{<:Distribution}
         @test output_mean(model, X) isa AbstractVector{T}
@@ -64,7 +64,7 @@ end
     T = Float32
     for model in [draw_model(dims, T), draw_model_independent(dims, 7, T)]
         n = 100
-        X = rand(T, dim, n)
+        X = rand(T, dims, n)
 
         @test size(output(model, X)) == (n,)
         @test size(output_dist(model, X)) == (n,)
@@ -79,16 +79,26 @@ rng = Random.Xoshiro(2)
 for _ in 1:100
     dgp = draw_model(rng, 2)
 
-    X, y, M = draw_data(rng, dgp, (nrules_ndef(dgp) + 1) * 2; minperrule=2)
+    X, y, M = Models.drawdata_minperrule(
+        rng,
+        dgp,
+        (nrules_ndef(dgp) + 1) * 2;
+        minperrule=2,
+    )
 
     for mcol in eachcol(M)
         @test count(mcol) >= 2
     end
 
     # X, y, M =
-    #     draw_data_perrule(rng, dgp, (nrules_ndef(dgp) + 1) * 2; minperrule=2)
+    #     drawdata_perrule(rng, dgp, (nrules_ndef(dgp) + 1) * 2; minperrule=2)
 
     # for mcol in eachcol(M)
     #     @test count(mcol) >= 2
     # end
 end
+
+seed = 1122
+X1 = Models.drawinputs(Random.Xoshiro(seed), model)
+X2 = Models.drawinputs(Random.Xoshiro(seed), model)
+@test X1 == X2

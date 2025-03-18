@@ -2,6 +2,7 @@ module Models
 
 using AutoHashEquals
 using Distributions
+using LandscapeSimple
 using Mmap
 using Random
 
@@ -12,8 +13,7 @@ using ..Parameters
 
 export Model,
     dimensions,
-    draw_data,
-    draw_data_perrule,
+    drawdata,
     draw_model,
     draw_model_independent,
     fitmodel,
@@ -160,7 +160,135 @@ function draw_model(
     return Model{T}(condset, local_models; x_min=x_min, x_max=x_max)
 end
 
-function draw_inputs(
+"""
+Precomputed values for the number of data points N for some dimensionalities.
+
+We could read these from disk but for simplicity's sake, they're hardcoded here.
+"""
+const Ns_precomputed = Dict(2 => 128, 5 => 4096, 9 => 32768, 14 => 524288)
+
+"""
+    drawinputs([rng, ]model, N)
+
+Draw inputs for the data-generating process defined by `model`.
+
+This is done such that the set of match vectors for the data points is diverse
+by drawing a much larger sample first to detect many match vectors and then
+undersampling that with match vector–based stratification.
+"""
+function drawinputs end
+
+drawinputs(model::Model{T}, N=nothing) where {T<:Real} =
+    drawinputs(Random.default_rng(), model, N)
+
+function drawinputs(
+    rng::AbstractRNG,
+    model::Model{T},
+    N=nothing;
+) where {T<:Real}
+    if model.x_min != 0 || model.x_max != 1
+        error(
+            "drawinputs does not yet support models with (x_min, x_max) != (0, 1)",
+        )
+    end
+
+    DX = dimensions(model)
+
+    if N == nothing
+        if haskey(Ns_precomputed, DX)
+            N = Ns_precomputed[DX]
+        else
+            error("no precomputed N exists for DX=$DX, provide N parameter")
+        end
+    end
+
+    # Compute a (too) big sample from the input space.
+    Xbig = convert.(T, _sample_Xbig(rng, DX))
+    Nbig = size(Xbig, 2)
+
+    # Compute matching matrix and a map from matching patterns to data points in
+    # Xbig (stored as indices into Xbig).
+    M = elemof(Xbig, model.conditions)
+    im = allindexmap(eachrow(M))
+
+    # Sort patterns counts.
+    #
+    # Since some Julia version, `collect`ing a `Dict`'s keys and values has them
+    # in the same order.
+    patterns = collect(keys(im))
+    counts = collect(length.(values(im)))
+    perm = sortperm(counts)
+    counts_sorted = counts[perm]
+
+    # Sample rate per pattern.
+    samplerate = N / Nbig
+
+    # Build a sampling plan (i.e. a count of how many times to sample each
+    # pattern).
+    #
+    # `nsample_pattern` and `sample_rate_remainder` have the same ordering as
+    # `idxs_pattern`.
+    nsamples_pattern = Int[]
+    sample_rate_remainder = Float64[]
+    for pattern in patterns
+        # Number of data points to sample for this pattern.
+        nsamples = floor(Int, length(im[pattern]) * samplerate)
+        push!(nsamples_pattern, nsamples)
+
+        samplerate_actual = nsamples / length(im[pattern])
+        push!(sample_rate_remainder, samplerate - samplerate_actual)
+    end
+
+    # Use the largest remainder method to add the remaining data points to the
+    # sampling plan (we used floor and thus likely do not have N data points
+    # yet).
+    #
+    # Number of data points missing so far (in addition to Nkeep).
+    Nmissing = N - sum(nsamples_pattern)
+
+    # Find the patterns whose actual sample rate deviates the most from
+    # `samplerate`.
+    idxs = partialsortperm(sample_rate_remainder, 1:Nmissing; rev=true)
+
+    # Allocate one more data point to each of these patterns with the highest
+    # deviations from their sample rates.
+    nsamples_pattern[idxs] .+= 1
+    @assert sum(nsamples_pattern) == N
+
+    # Perform the sampling.
+    idxs_X = Vector{Int}[]
+    for (idx_pattern, pattern) in enumerate(patterns)
+        _sample = sample(
+            rng,
+            im[pattern],
+            # `nsamples_pattern` has the same order as `patterns`.
+            nsamples_pattern[idx_pattern];
+            replace=false,
+        )
+
+        # Recall that `im[pattern]` are indices into data points in `Xbig`.
+        push!(idxs_X, _sample)
+    end
+
+    X = Xbig[:, reduce(vcat, idxs_X)]
+
+    return X
+end
+
+function drawdata(
+    rng::AbstractRNG,
+    model::Model{T},
+    N=nothing,
+) where {T<:Number}
+    X = drawinputs(rng, model, N)
+    matching_matrix = match(model, X)
+    y = AbstractModels.output(rng, model, X; matching_matrix)
+
+    return X, y, matching_matrix
+end
+drawdata(model, N=nothing) = drawdata(Random.default_rng(), model, N)
+
+function drawinputs_minperrule(
     rng::AbstractRNG,
     model::Model{T},
     n::Int=Parameters.n(dimensions(model));
@@ -261,11 +389,12 @@ function draw_inputs(
 
     return X
 end
-draw_inputs(
+drawinputs_minperrule(
     model::Model{T},
     n::Int=Parameters.n(dims);
     kwargs...,
-) where {T<:Number} = draw_inputs(Random.default_rng(), model, n; kwargs...)
+) where {T<:Number} =
+    drawinputs_minperrule(Random.default_rng(), model, n; kwargs...)
 
 function match(
     model::Model{T},
@@ -275,13 +404,13 @@ function match(
     return elemof(X, model.conditions; usemmap=usemmap)
 end
 
-function draw_data(
+function drawdata_minperrule(
     model::Model{T},
     n::Int;
     minperrule=0,
     usemmap=false,
 ) where {T<:Number}
-    return draw_data(
+    return drawdata_minperrule(
         Random.default_rng(),
         model,
         n;
@@ -289,14 +418,14 @@ function draw_data(
     )
 end
 
-function draw_data(
+function drawdata_minperrule(
     rng::AbstractRNG,
     model::Model{T},
     n::Int;
     minperrule=0,
     usemmap=false,
 ) where {T<:Number}
-    X = draw_inputs(
+    X = drawinputs_minperrule(
         rng,
         model,
         n;
@@ -307,90 +436,6 @@ function draw_data(
     )
     matching_matrix = match(model, X; usemmap=usemmap)
     y = AbstractModels.output(rng, model, X; matching_matrix, usemmap)
-
-    return X, y, matching_matrix
-end
-
-function draw_data_perrule(
-    rng::AbstractRNG,
-    model::Model{T},
-    n::Int;
-    defrulequota=nothing,
-    minperrule=0,
-    usemmap=false,
-) where {T<:Real}
-    error("draw_data_perrule is flawed right now")
-
-    if usemmap
-        error("usemmap not yet supported for `draw_data_perrule`")
-    end
-
-    dims = dimensions(model)
-    K = nrules_ndef(model)
-    Kall = length(model.conditions)
-
-    if !isnothing(defrulequota)
-        # Reserve quota for default rule, divide rest between nondefault rules,
-        # add remainder of division to default rule quota.
-        ndefrule = ceil(Int, defrulequota * n)
-        nperrule, nrem = divrem(n - ndefrule, K)
-        ndefrule += nrem
-    else
-        # Same number of data points per rule (including the default rule). If
-        # not divisible, the remaining points are assigned to the default rule.
-        nperrule, nrem = divrem(n, Kall)
-        ndefrule = nperrule + nrem
-    end
-
-    if nperrule < minperrule
-        throw(
-            ArgumentError(
-                "unfulfillable minperrule=$minperrule constraint for " *
-                "defrulequota=$defrulequota, $K nondefault rules, $Kall " *
-                "rules total and n=$n",
-            ),
-        )
-    end
-
-    # Because I'm a suspicious person, I fill with `NaN`s and then check whether
-    # all are overwritten.
-    X = fill(convert(T, NaN), (dims, n))
-
-    idx = 1
-    for cond in model.conditions
-        # Sample from each rule uniformly `nperrule` inputs and from the default
-        # rule `nperrule + nrem`.
-        nsample = if cond.isdefault
-            ndefrule
-        else
-            nperrule
-        end
-
-        # I did not get `rand!` to work here due to type issues (maybe due to
-        # the weird type handling of `Distributions.jl`?).
-        for dim in 1:dims
-            X[dim, idx:(idx + nsample - 1)] .= rand(
-                rng,
-                Uniform{T}(cond.lbound[dim], cond.ubound[dim]),
-                nsample,
-            )
-        end
-
-        idx = idx + nsample
-    end
-    # Because I'm a suspicious person, I fill with `NaN`s and then check whether
-    # all are overwritten.
-    @assert !any(isnan.(X))
-    # TODO Consider to shuffle X but probably leave that to user
-
-    matching_matrix = match(model, X; usemmap=usemmap)
-    y = AbstractModels.output(
-        rng,
-        model,
-        X;
-        matching_matrix=matching_matrix,
-        usemmap=usemmap,
-    )
 
     return X, y, matching_matrix
 end
@@ -676,6 +721,41 @@ function checknodefaultrule(g)
             ),
         )
     end
+end
+
+function _sample_Xbig(rng, DX, Nfactorbig=128)
+    Nbig = 2^DX * Nfactorbig
+    m = ceil(Int, log2(Nbig))
+
+    # Preallocate these for a small speed bonus. Since we group by `DX`,
+    # they have the same size for `eachrow(sdf)`.
+    #
+    # This is the default for the Matoušek scramble.
+    pad = 32
+    bitarray = Array{Int,3}(undef, pad, 2^m, DX)
+    Xbig = Matrix{Float32}(undef, DX, 2^m)
+
+    _sample_Xbig!(rng, bitarray, Xbig)
+    return Xbig
+end
+
+function _sample_Xbig!(rng, bitarray, out)
+    # Draw all the data first (i.e. draw `maximum(Ns)` points and then only
+    # use the first `N` points in the next step for different `N`).
+    sobols!(rng, out, bitarray)
+    return out
+end
+
+"""
+Like `StatsBase.countmap` but instead of just counting, collect indices.
+`Statsbase.indexmap` only returns the first index (and not all of them).
+"""
+function allindexmap(v)
+    d = Dict{eltype(v),Vector{Int}}()
+    for (idx, val) in enumerate(v)
+        push!(get!(d, val, Int[]), idx)
+    end
+    return d
 end
 
 end
