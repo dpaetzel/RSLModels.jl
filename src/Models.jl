@@ -118,7 +118,7 @@ function draw_model(
     x_min::T=xmin(T),
     x_max::T=xmax(T),
 ) where {T<:Number}
-    rate_coverage, conditions = draw_intervals(
+    conditions, rate_coverage, _ = draw_intervals(
         rng,
         dims,
         T;
@@ -647,7 +647,7 @@ goes well with assuming that outputs are standardized).
 julia> using RSLModels.Intervals;
 julia> DX, N = 2, 100;
 julia> X, y = Float32.(rand(DX, N)), Float32.(rand(N));
-julia> _, condset = draw_intervals(DX);
+julia> condset, _ = draw_intervals(DX);
 julia> model, M = fitmodel(condset, X, y)
 ```
 """

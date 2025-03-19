@@ -11,7 +11,7 @@ function test_overlap_rate_approx(dims=3, nsamples=1000)
             dims;
             spread_min=0.01f0 * 2^dims,
             n_intervals_max=50,
-        )[2]
+        )[1]
         texact = @elapsed push!(out_exact, Intervals.overlap_rate(ints))
         tapprox =
         # @elapsed push!(out_approx, Intervals.overlap_rate_approx(ints))

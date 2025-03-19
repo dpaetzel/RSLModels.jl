@@ -79,7 +79,7 @@ spread = Intervals.draw_spread(
 @test all(x_min .<= spread)
 @test all(spread .<= x_max)
 
-x = [0.4f0]
+x = [0.4f0, 0.3f0, 0.5f0]
 
 interval = draw_interval(
     x;
@@ -94,7 +94,7 @@ interval = draw_interval(
 @test all(interval.ubound .<= x_max)
 
 # Check that remove_full_overlaps does not change coverage.
-rate_coverage, intervals =
+intervals, rate_coverage, _ =
     draw_intervals(dim; remove_final_fully_overlapped=false)
 X = rand(T, dim, 10000)
 count_match = count(any(elemof(X, intervals); dims=2))
@@ -108,8 +108,8 @@ Intervals.elemof!(out, X, interval)
 @test out == elemof(X, interval)
 
 # Ensure that usemmap does not change the result.
-# rate_coverage, intervals1 = draw_intervals(Random.Xoshiro(1), dim)
-# rate_coverage, intervals2 =
+# intervals1, rate_coverage, _ = draw_intervals(Random.Xoshiro(1), dim)
+# intervals2, rate_coverage, _ =
 #     draw_intervals(Random.Xoshiro(1), dim; usemmap=true)
 # @test all(intervals1 .== intervals2)
 

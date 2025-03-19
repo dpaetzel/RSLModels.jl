@@ -699,7 +699,7 @@ function draw_intervals(
               "$rate_coverage_min" maxlog = 10
     end
 
-    return rate_coverage, intervals_final
+    return intervals_final, rate_coverage, M_final
 end
 
 """
