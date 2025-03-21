@@ -30,7 +30,8 @@ export Interval,
     maxgeneral,
     mutate,
     remove_fully_overlapped,
-    volume
+    volume,
+    fixcondset!
 
 # TODO Search all usages of this and replace with xmin(T)
 # Deprecated.
@@ -1177,6 +1178,100 @@ function Makie.convert_arguments(
     # Have to use `first` to extract from the one-tuples and then put the vector
     # of Poly-able stuff into another one-tuple.
     return (first.(convert_arguments.(P, intervals)),)
+end
+
+"""
+For each interval in `condset`, extend it to match at least `minincl` points
+from `X` by repeatedly extending the interval bounds to include another point
+`x` from `X`.  In each step, `x` is chosen as the point whose inclusion
+increases the volume of the interval the least.
+"""
+function fixcondset!(condset, X; minincl=2)
+    DX = dimensions(condset[1])
+
+    # Check M for being problematic (i.e. having rules that match less than 2
+    # points).
+    M = elemof(X, condset)
+    nmatchs = count.(eachcol(M))
+
+    # Indices of the problematic conds.
+    idxs = findall(nmatchs .< minincl)
+
+    for idx in idxs
+        cond = condset[idx]
+        # It may happen that more than one fix is required because the
+        # interval matches 0 points at first.
+        while count(elemof(X, cond)) < minincl
+            vol = Intervals.volume(cond)
+            # Lower and upper bounds if the respective point in X would be
+            # included.
+            lbounds = min.(cond.lbound, X)
+            ubounds = max.(cond.ubound, X)
+            vols = vec(prod(ubounds .- lbounds; dims=1))
+            delta_vols = vols .- vol
+            # Have to filter out 0 deltas because those points lie in the cond
+            # already.
+            (_, idx_min) = findmin(x -> iszero(x) ? Inf : x, delta_vols)
+            # We have to force the bounds to be closed now because of the newly
+            # matched point lying *on* the bound.
+            cond = Intervals.Interval(
+                lbounds[:, idx_min],
+                ubounds[:, idx_min];
+                lopen=falses(DX),
+                uopen=falses(DX),
+                isdefault=cond.isdefault,
+            )
+        end
+
+        condset[idx] = cond
+    end
+    return condset
+end
+
+"""
+Requires
+
+```
+julia> using CairoMakie
+```
+"""
+function _visualize_fixcondset()
+    condset = [Interval([0.2f0, 0.2f0], [0.6f0, 0.6f0])]
+
+    X = convert.(
+        Float32,
+        [
+            0.3 0.3 0.7 0.7
+            0.3 0.7 0.1 0.7
+        ],
+    )
+
+    function plotit()
+        fig = Figure()
+        ax = Axis(fig[1, 1])
+        for cond in condset
+            poly!(ax, cond; color=:transparent, strokewidth=2)
+        end
+        scatter!(ax, X[1, :], X[2, :])
+        display(fig)
+        return println()
+    end
+
+    plotit()
+
+    fixcondset!(condset, X; minincl=2)
+
+    plotit()
+
+    fixcondset!(condset, X; minincl=3)
+
+    plotit()
+
+    fixcondset!(condset, X; minincl=4)
+
+    plotit()
+
+    return nothing
 end
 
 end
