@@ -91,7 +91,11 @@ end
 
 dissim_cond = normtraversalcount
 
-function dissim(intervals1, intervals2, X::AbstractMatrix{T}) where {T<:Real}
+function dissim_cond_pairwise(
+    intervals1,
+    intervals2,
+    X::AbstractMatrix{T},
+) where {T<:Real}
     # Build a matrix of all pairwise dissimilarities.
     K1 = length(intervals1)
     K2 = length(intervals2)
@@ -102,9 +106,19 @@ function dissim(intervals1, intervals2, X::AbstractMatrix{T}) where {T<:Real}
         end
     end
 
+    return dissims
+end
+
+function dissim(dpairwise)
     # Summing over one set of intervals and taking the minimum with respect to
     # the other can be done rather straightforwardly now.
-    return (sum(minimum(dissims; dims=1)) + sum(minimum(dissims; dims=2))) / 2
+    return (
+        sum(minimum(dpairwise; dims=1)) + sum(minimum(dpairwise; dims=2))
+    ) / 2
+end
+
+function dissim(intervals1, intervals2, X::AbstractMatrix{T}) where {T<:Real}
+    return dissim(dissim_cond_pairwise(intervals1, intervals2, X))
 end
 
 end # module
