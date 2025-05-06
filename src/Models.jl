@@ -184,7 +184,15 @@ drawinputs(model::Model{T}, N=nothing) where {T<:Real} =
 function drawinputs(
     rng::AbstractRNG,
     model::Model{T},
-    N=nothing;
+    N=nothing,
+) where {T<:Real}
+    return _drawinputs(rng, model, N).X
+end
+
+function _drawinputs(
+    rng::AbstractRNG,
+    model::Model{T},
+    N=nothing,
 ) where {T<:Real}
     if model.x_min != 0 || model.x_max != 1
         error(
@@ -202,7 +210,8 @@ function drawinputs(
         end
     end
 
-    # Compute a (too) big sample from the input space.
+    # Compute a (too) big sample from the input space. Note that this does not
+    # depend on N but only on DX.
     Xbig = convert.(T, _sample_Xbig(rng, DX))
     Nbig = size(Xbig, 2)
 
@@ -272,7 +281,7 @@ function drawinputs(
 
     X = Xbig[:, reduce(vcat, idxs_X)]
 
-    return X
+    return (; Xbig, M, nsamples_pattern, X)
 end
 
 function drawdata(
@@ -724,6 +733,7 @@ function checknodefaultrule(g)
 end
 
 function _sample_Xbig(rng, DX, Nfactorbig=128)
+    # Note that this does not depend on N but only on DX.
     Nbig = 2^DX * Nfactorbig
     m = ceil(Int, log2(Nbig))
 
