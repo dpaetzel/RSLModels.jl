@@ -140,11 +140,14 @@ function draw_model(
     condset::Vector{Interval{T}};
     x_min::T=xmin(T),
     x_max::T=xmax(T),
+    σmin=1.0f-4,
+    # Determined c=0.25 by visual inspection.
+    σmax=(0.25 / sqrt(length(condset) + 1)),
 ) where {T<:Number}
     # Note that this errors if `isempty(condset)` but let's just not have that
     # ever for now.
     dims = dimensions(condset[1])
-    local_models = [draw_constantmodel(rng, T) for _ in 1:length(condset)]
+    K = length(condset)
 
     # Make a copy so we don't alter the condset.
     condset = deepcopy(condset)
@@ -153,11 +156,32 @@ function draw_model(
         error("there already is a default rule")
     end
 
-    # Append the default rule. `push!` is faster than other things I tried.
+    # Append a condition for the default rule. `push!` is faster than other
+    # things I tried.
     push!(condset, maxgeneral(dims, T; isdefault=true, (; x_min, x_max)...))
-    push!(local_models, draw_constantmodel(rng, T; isdefault=true))
 
-    return Model{T}(condset, local_models; x_min=x_min, x_max=x_max)
+    # Split range of means into (K+1)+1 strata (the first +1 due to the
+    # default rule).
+    bounds = LinRange(0, 1, K + 2)
+    lbounds = bounds[1:(end - 1)]
+    ubounds = bounds[2:end]
+    μ = T.(rand.(rng, Uniform.(lbounds, ubounds)))
+    shuffle!(rng, μ)
+
+    # Draw standard deviations.
+    σ = T.(rand(rng, Uniform(σmin, σmax), K + 1))
+
+    isdefault = falses(K + 1)
+    # Last rule will be the default rule.
+    isdefault[end] = true
+
+    coef_mix = T.(rand(rng, Uniform(0.01, one(T)), K + 1))
+    # Set default rule's mixing weight to the smallest positive number.
+    coef_mix[end] = nextfloat(zero(T))
+
+    lomos = ConstantModel{T}.(Normal{T}.(μ, σ), coef_mix, isdefault)
+
+    return Model{T}(condset, lomos; x_min=x_min, x_max=x_max)
 end
 
 """

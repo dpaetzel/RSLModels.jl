@@ -60,6 +60,9 @@ function draw_constantmodel(
     ::Type{T}=Float32;
     isdefault::Bool=false,
 ) where {T<:Number}
+    @warn "`draw_constantmodel` is deprecated in favour of the " *
+          "procedure used in `draw_model`"
+
     # Note that as of 2024-07-18 `Uniform` does not respect its type parameter
     # and almost always seems to return `Float64` and we thus transform to `T`
     # manually.
