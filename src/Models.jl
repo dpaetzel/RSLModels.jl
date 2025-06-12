@@ -25,6 +25,7 @@ export Model,
     output_variance
 
 # Bind these to shorter names for convenience.
+const TDef = Intervals.TDef
 const xmin = Intervals.xmin
 const xmax = Intervals.xmax
 
@@ -64,9 +65,9 @@ function draw_model_independent(
     rng::AbstractRNG,
     dims::Integer,
     K::Int,
-    ::Type{T}=Float32;
+    ::Type{T}=TDef;
     spread_min::T=zero(T),
-    spread_max::T=T(Inf32),
+    spread_max::T=typemax(T),
     params_spread::NamedTuple{(:a, :b),Tuple{T,T}}=(a=one(T), b=one(T)),
     x_min::T=xmin(T),
     x_max::T=xmax(T),
@@ -89,7 +90,7 @@ function draw_model_independent(
     push!(conditions, maxgeneral(dims, T; isdefault=true, (; x_min, x_max)...))
     # Then, create a standard normal distribution default rule model
     lomo_default = ConstantModel{T}(
-        Normal{T}(zero(T), T(0.2)),
+        Normal{T}(zero(T), convert(T, 0.2)),
         nextfloat(zero(T));
         isdefault=true,
     )
@@ -99,7 +100,7 @@ end
 draw_model_independent(
     dims::Integer,
     K::Int,
-    ::Type{T}=Float32;
+    ::Type{T}=TDef;
     kwargs...,
 ) where {T<:Number} =
     draw_model_independent(Random.default_rng(), dims, K, T; kwargs...)
@@ -107,13 +108,13 @@ draw_model_independent(
 function draw_model(
     rng::AbstractRNG,
     dims::Integer,
-    ::Type{T}=Float32;
+    ::Type{T}=TDef;
     # Note that these are the same default values as the ones given for
     # `Intervals.draw_intervals`.
     spread_min::T=zero(T),
-    spread_max::T=T(Inf32),
+    spread_max::T=typemax(T),
     params_spread::NamedTuple{(:a, :b),Tuple{T,T}}=(a=one(T), b=one(T)),
-    rate_coverage_min::T=T(0.8f0),
+    rate_coverage_min::T=convert(T, 0.8),
     remove_final_fully_overlapped::Bool=true,
     x_min::T=xmin(T),
     x_max::T=xmax(T),
@@ -132,7 +133,7 @@ function draw_model(
     )
     return draw_model(rng, conditions; (; x_min, x_max)...)
 end
-draw_model(dims::Integer, ::Type{T}=Float32; kwargs...) where {T<:Number} =
+draw_model(dims::Integer, ::Type{T}=TDef; kwargs...) where {T<:Number} =
     draw_model(Random.default_rng(), dims, T; kwargs...)
 
 function draw_model(
@@ -140,7 +141,7 @@ function draw_model(
     condset::Vector{Interval{T}};
     x_min::T=xmin(T),
     x_max::T=xmax(T),
-    σmin=1.0f-4,
+    σmin=1.0e-4,
     # Determined c=0.25 by visual inspection.
     σmax=(0.25 / sqrt(length(condset) + 1)),
 ) where {T<:Number}
@@ -165,17 +166,17 @@ function draw_model(
     bounds = LinRange(0, 1, K + 2)
     lbounds = bounds[1:(end - 1)]
     ubounds = bounds[2:end]
-    μ = T.(rand.(rng, Uniform.(lbounds, ubounds)))
+    μ = convert.(T, (rand.(rng, Uniform.(lbounds, ubounds))))
     shuffle!(rng, μ)
 
     # Draw standard deviations.
-    σ = T.(rand(rng, Uniform(σmin, σmax), K + 1))
+    σ = convert.(T, (rand(rng, Uniform(σmin, σmax), K + 1)))
 
     isdefault = falses(K + 1)
     # Last rule will be the default rule.
     isdefault[end] = true
 
-    coef_mix = T.(rand(rng, Uniform(0.01, one(T)), K + 1))
+    coef_mix = convert.(T, (rand(rng, Uniform(0.01, one(T)), K + 1)))
     # Set default rule's mixing weight to the smallest positive number.
     coef_mix[end] = nextfloat(zero(T))
 
@@ -321,156 +322,12 @@ function drawdata(
 end
 drawdata(model, N=nothing) = drawdata(Random.default_rng(), model, N)
 
-function drawinputs_minperrule(
-    rng::AbstractRNG,
-    model::Model{T},
-    n::Int=Parameters.n(dimensions(model));
-    minperrule=0,
-    x_min=xmin(T),
-    x_max=xmax(T),
-    usemmap=false,
-) where {T<:Number}
-    K = nrules_ndef(model)
-    if minperrule * K > n
-        throw(
-            ArgumentError(
-                "minperrule=$minperrule constraint unfulfillable for n=$n " *
-                "and $K nondefault rules",
-            ),
-        )
-    end
-
-    dims = dimensions(model)
-
-    X = if usemmap
-        (path_X, io_X) = mktemp()
-        mmap(io_X, Matrix{T}, (dims, n))
-    else
-        Matrix{T}(undef, (dims, n))
-    end
-    rand!(rng, Uniform{T}(x_min, x_max), X)
-
-    if minperrule > 0
-        M = elemof(X, model.conditions)
-
-        # Go over all rules and choose for each minperrule data points that it
-        # matches at random.
-        #
-        # Store for each rule matching not enough data points its index and how
-        # many it's missing.
-        rules_notenough::Dict{Int,Int} = Dict{Int,Int}()
-        # Store data points that we don't want to change to ensure that we don't
-        # mess up rules that match enough by resampling.
-        idxs_dontchange::Vector{Int} = []
-        for (k, idxs) in enumerate(findall.(eachcol(M)))
-            if length(idxs) > minperrule
-                append!(
-                    idxs_dontchange,
-                    sample(rng, idxs, minperrule; replace=false),
-                )
-            else
-                # Append all if we don't have enough anyways.
-                append!(idxs_dontchange, idxs)
-                # Remember how many were missing for this rule.
-                push!(rules_notenough, (k => minperrule - length(idxs)))
-            end
-        end
-
-        unique!(idxs_dontchange)
-        sort!(idxs_dontchange)
-        idxs_changeable = setdiff(axes(M, 1), idxs_dontchange)
-
-        # Note that `idxs_changeable` may run out before this loop is done. If
-        # this happens then `sample` throws an error.
-        for (k, nmissing) in rules_notenough
-            # We're fixing this condition's match vector right now.
-            cond = model.conditions[k]
-
-            # We sample indices into idxs_changeable to spare some compute when
-            # deleting.
-            #
-            # Note that `idxs_changeable` may run out before this loop is done.
-            # `sample` will then throw an error because sampling from an empty
-            # collection is undefined.
-            idxs_idxs = sample(
-                rng,
-                eachindex(idxs_changeable),
-                nmissing;
-                replace=false,
-            )
-            # Get the indexes into X.
-            idxs = idxs_changeable[idxs_idxs]
-            # Update idxs_changeable.
-            deleteat!(idxs_changeable, sort(idxs_idxs))
-
-            # Sample from the condition's area and write into X.
-            for idx in idxs
-                for d in 1:dims
-                    rand!(
-                        rng,
-                        Uniform{T}(cond.lbound[d], cond.ubound[d]),
-                        view(X, d, idx),
-                    )
-                end
-            end
-        end
-    end
-
-    # Just a sanity check.
-    M = elemof(X, model.conditions)
-    @assert all(>=(minperrule), count.(eachcol(M)))
-
-    return X
-end
-drawinputs_minperrule(
-    model::Model{T},
-    n::Int=Parameters.n(dims);
-    kwargs...,
-) where {T<:Number} =
-    drawinputs_minperrule(Random.default_rng(), model, n; kwargs...)
-
 function match(
     model::Model{T},
     X::AbstractMatrix{T};
     usemmap=false,
 ) where {T<:Number}
     return elemof(X, model.conditions; usemmap=usemmap)
-end
-
-function drawdata_minperrule(
-    model::Model{T},
-    n::Int;
-    minperrule=0,
-    usemmap=false,
-) where {T<:Number}
-    return drawdata_minperrule(
-        Random.default_rng(),
-        model,
-        n;
-        (; minperrule, usemmap)...,
-    )
-end
-
-function drawdata_minperrule(
-    rng::AbstractRNG,
-    model::Model{T},
-    n::Int;
-    minperrule=0,
-    usemmap=false,
-) where {T<:Number}
-    X = drawinputs_minperrule(
-        rng,
-        model,
-        n;
-        x_min=model.x_min,
-        x_max=model.x_max,
-        minperrule,
-        usemmap,
-    )
-    matching_matrix = match(model, X; usemmap=usemmap)
-    y = AbstractModels.output(rng, model, X; matching_matrix, usemmap)
-
-    return X, y, matching_matrix
 end
 
 """
@@ -679,7 +536,7 @@ goes well with assuming that outputs are standardized).
 ```julia
 julia> using RSLModels.Intervals;
 julia> DX, N = 2, 100;
-julia> X, y = Float32.(rand(DX, N)), Float32.(rand(N));
+julia> X, y = rand(DX, N), rand(N);
 julia> condset, _ = draw_intervals(DX);
 julia> model, M = fitmodel(condset, X, y)
 ```
@@ -714,7 +571,7 @@ function fitmodel(
         # type information about `y_matched` and always reverts to `Float64` for
         # the `Normal` and its parameters. Let's not make a fuzz and simply
         # convert the types to `T`.
-        dist_out = Normal{T}(T(dist_out.μ), T(dist_out.σ))
+        dist_out = Normal{T}(convert(T, dist_out.μ), convert(T, dist_out.σ))
         push!(dists_out, dist_out)
     end
 
@@ -740,7 +597,8 @@ function fitmodel(
         fit_mle(Normal, y[idx_unmatched])
     end
     # Fix types, see above note.
-    dist_defrule = Normal{T}(T(dist_defrule.μ), T(dist_defrule.σ))
+    dist_defrule =
+        Normal{T}(convert(T, dist_defrule.μ), convert(T, dist_defrule.σ))
     push!(lmodels, ConstantModel{T}(dist_defrule, nextfloat(zero(T)), true))
 
     return Models.Model{T}(condset, lmodels; x_min=x_min, x_max=x_max), M
@@ -756,7 +614,12 @@ function checknodefaultrule(g)
     end
 end
 
-function _sample_Xbig(rng, DX, Nfactorbig=128)
+function _sample_Xbig(
+    rng,
+    DX,
+    Nfactorbig=128,
+    ::Type{T}=TDef,
+) where {T<:Number}
     # Note that this does not depend on N but only on DX.
     Nbig = 2^DX * Nfactorbig
     m = ceil(Int, log2(Nbig))
@@ -767,7 +630,7 @@ function _sample_Xbig(rng, DX, Nfactorbig=128)
     # This is the default for the Matoušek scramble.
     pad = 32
     bitarray = Array{Int,3}(undef, pad, 2^m, DX)
-    Xbig = Matrix{Float32}(undef, DX, 2^m)
+    Xbig = Matrix{T}(undef, DX, 2^m)
 
     _sample_Xbig!(rng, bitarray, Xbig)
     return Xbig

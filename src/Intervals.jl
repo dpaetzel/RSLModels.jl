@@ -33,10 +33,7 @@ export Interval,
     volume,
     fixcondset!
 
-# TODO Search all usages of this and replace with xmin(T)
-# Deprecated.
-const X_MIN::Float32 = 0.0
-const X_MAX::Float32 = 1.0
+TDef = Float64
 
 function xmin(T)
     return zero(T)
@@ -286,7 +283,12 @@ function volume(nothing)
 end
 
 # The volume of input space.
-function volume(dims::Integer; x_min=X_MIN, x_max=X_MAX)
+function volume(
+    dims::Integer,
+    ::Type{T}=TDef;
+    x_min=xmin(T),
+    x_max=xmax(T),
+) where {T<:Number}
     return (x_max - x_min)^dims
 end
 
@@ -316,10 +318,10 @@ chosen to be a default rule.
 """
 function maxgeneral(
     dims::Integer,
-    ::Type{T}=Float32;
+    ::Type{T}=TDef;
     isdefault=true,
-    x_min::T=xmin(Float32),
-    x_max::T=xmax(Float32),
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
 ) where {T<:Number}
     return Interval{T}(
         repeat([x_min], dims),
@@ -337,12 +339,13 @@ function draw_spread end
 # cleanly right now (i.e. without having to do `unsigned(10)` or `0xa` or
 # similar).
 function draw_spread(
-    dims;
-    spread_min::T=0.0f0,
-    spread_max::T=Inf32,
-    params::NamedTuple{(:a, :b),Tuple{T,T}}=(a=1.0f0, b=1.0f0),
-    x_min::T=xmin(Float32),
-    x_max::T=xmax(Float32),
+    dims,
+    ::Type{T}=TDef;
+    spread_min::T=zero(T),
+    spread_max::T=typemax(T),
+    params::NamedTuple{(:a, :b),Tuple{T,T}}=(a=one(T), b=one(T)),
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
 ) where {T<:Number}
     return draw_spread(
         Random.default_rng(),
@@ -357,12 +360,13 @@ end
 
 function draw_spread(
     rng::AbstractRNG,
-    dims;
-    spread_min::T=0.0f0,
-    spread_max::T=Inf32,
-    params::NamedTuple{(:a, :b),Tuple{T,T}}=(a=1.0f0, b=1.0f0),
-    x_min::T=xmin(Float32),
-    x_max::T=xmax(Float32),
+    dims,
+    ::Type{T}=TDef;
+    spread_min::T=zero(T),
+    spread_max::T=typemax(T),
+    params::NamedTuple{(:a, :b),Tuple{T,T}}=(a=one(T), b=one(T)),
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
 ) where {T<:Number}
     if spread_min > spread_max
         throw(
@@ -407,8 +411,8 @@ end
 function draw_center(
     x::T,
     spread::T;
-    x_min::T=xmin(Float32),
-    x_max::T=xmax(Float32),
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
 ) where {T<:Number}
     return draw_center(
         Random.default_rng(),
@@ -423,8 +427,8 @@ function draw_center(
     rng::AbstractRNG,
     x::T,
     spread::T;
-    x_min::T=xmin(Float32),
-    x_max::T=xmax(Float32),
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
 ) where {T<:Number}
     # The spread defines an interval around `x` from which we can draw a center
     # such that `x` is still matched.
@@ -442,8 +446,8 @@ function draw_center(
     rng::AbstractRNG,
     x::AbstractVector{T},
     spread::AbstractVector{T};
-    x_min::T=xmin(Float32),
-    x_max::T=xmax(Float32),
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
 ) where {T<:Number}
     # Simply draw an independent spread for each dimension.
     return draw_center.(rng, x, spread; x_min=x_min, x_max=x_max)
@@ -470,11 +474,11 @@ function draw_interval end
 
 function draw_interval(
     x::AbstractVector{T};
-    spread_min::T=0.0f0,
-    spread_max::T=Inf32,
-    params_spread::NamedTuple{(:a, :b),Tuple{T,T}}=(a=1.0f0, b=1.0f0),
-    x_min::T=xmin(Float32),
-    x_max::T=xmax(Float32),
+    spread_min::T=zero(T),
+    spread_max::T=typemax(T),
+    params_spread::NamedTuple{(:a, :b),Tuple{T,T}}=(a=one(T), b=one(T)),
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
 ) where {T<:Number}
     return draw_interval(
         Random.default_rng(),
@@ -490,16 +494,17 @@ end
 function draw_interval(
     rng::AbstractRNG,
     x::AbstractVector{T};
-    spread_min::T=0.0f0,
-    spread_max::T=Inf32,
-    params_spread::NamedTuple{(:a, :b),Tuple{T,T}}=(a=1.0f0, b=1.0f0),
-    x_min::T=xmin(Float32),
-    x_max::T=xmax(Float32),
+    spread_min::T=zero(T),
+    spread_max::T=typemax(T),
+    params_spread::NamedTuple{(:a, :b),Tuple{T,T}}=(a=one(T), b=one(T)),
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
 ) where {T<:Number}
     dims = size(x, 1)
     spread = draw_spread(
         rng,
-        dims;
+        dims,
+        T;
         spread_min=spread_min,
         spread_max=spread_max,
         params=params_spread,
@@ -544,7 +549,7 @@ function draw_interval(
 end
 
 """
-    draw_intervals([rng,] dims, T=Float32; <keyword arguments>)
+    draw_intervals([rng,] dims, T=TDef; <keyword arguments>)
 
 Generate random intervals for `dims` dimensions. Stop adding intervals as soon
 as a rate of `rate_coverage_min` of a uniformly distributed sample from the
@@ -574,13 +579,13 @@ function draw_intervals end
 function draw_intervals(
     rng::AbstractRNG,
     dims::Int,
-    ::Type{T}=Float32;
+    ::Type{T}=TDef;
     # TODO Strictly speaking this should likely also depend on
     # `length(intervals)`
     nsamples::Int=2^dims * 128,
     usemmap::Bool=false,
-    x_min::T=xmin(Float32),
-    x_max::T=xmax(Float32),
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
     kwargs...,
 ) where {T<:Number}
     X::Matrix{T} = if usemmap
@@ -617,7 +622,7 @@ function draw_intervals(
 
     return out
 end
-draw_intervals(dims::Int, ::Type{T}=Float32; kwargs...) where {T<:Number} =
+draw_intervals(dims::Int, ::Type{T}=TDef; kwargs...) where {T<:Number} =
     draw_intervals(Random.default_rng(), dims, T; kwargs...)
 
 """
@@ -631,12 +636,12 @@ instead of generating a sample from some space like the `dims` form of
 function draw_intervals(
     rng::AbstractRNG,
     X::AbstractMatrix{T};
-    x_min=xmin(Float32),
-    x_max=xmax(Float32),
+    x_min=xmin(T),
+    x_max=xmax(T),
     spread_min::T=zero(T),
-    spread_max::T=T(Inf32),
+    spread_max::T=typemax(T),
     params_spread::NamedTuple{(:a, :b),Tuple{T,T}}=(a=one(T), b=one(T)),
-    rate_coverage_min::T=T(0.8f0),
+    rate_coverage_min::T=convert(T, 0.8),
     remove_final_fully_overlapped::Bool=true,
     n_intervals_max::Int=1000,
     verbosity::Int=0,
@@ -748,42 +753,6 @@ function remove_fully_overlapped(
 end
 
 """
-    spread_ideal_cubes(dims, ncubes, T=Float32; factor=1.0)
-
-Compute the spread that a cube in `dims` dimensional space would have with a
-volume of `factor * (x_max - x_min)/ncubes`. At that, `factor` is a factor of
-the *volume* of what we call an ideal cube.
-"""
-function spread_ideal_cubes(
-    dims::Integer,
-    ncubes::Integer,
-    ::Type{T}=Float32;
-    factor::T=T(1.0),
-    x_min::T=xmin(Float32),
-    x_max::T=xmax(Float32),
-) where {T<:Number}
-    volume_avg = factor * (x_max - x_min)^dims / ncubes
-    return volume_avg^(one(T) / dims) / (2 * one(T))
-end
-
-# TODO Consider to factor in the number of training data points here
-"""
-Given a number of intervals and input space dimensions, compute the minimum
-volume as `factor` of `1/n_intervals` of input space volume.
-"""
-function volume_min_factor(
-    dims::Integer,
-    n_intervals,
-    ::Type{T}=Float32,
-    factor=T(0.1);
-    x_min=xmin(Float32),
-    x_max=xmax(Float32),
-) where {T<:Number}
-    volume_input_space = (x_max - x_min)^dims
-    return factor * volume_input_space / n_intervals
-end
-
-"""
 Computes the intersection of the two intervals. If the intersection is empty,
 return `nothing`.
 """
@@ -852,9 +821,9 @@ at random (see code).
 """
 function mutate(
     interval::Interval{T};
-    factor::T=T(0.1),
-    x_min=xmin(Float32),
-    x_max=xmax(Float32),
+    factor::T=convert(T, 0.1),
+    x_min=xmin(T),
+    x_max=xmax(T),
 ) where {T<:Number}
     lbound, ubound = interval.lbound, interval.ubound
     lbound_new =
@@ -882,9 +851,9 @@ drawn) of the given intervals at random (see code).
 function mutate(
     intervals::AbstractVector{Interval{T}},
     n::Integer;
-    factor::T=T(0.1),
-    x_min=xmin(Float32),
-    x_max=xmax(Float32),
+    factor::T=convert(T, 0.1),
+    x_min=xmin(T),
+    x_max=xmax(T),
 ) where {T<:Number}
     intervals_changed = deepcopy(intervals)
     idx = sample(1:size(intervals_changed, 1), n; replace=false)
@@ -899,9 +868,9 @@ random (see code).
 function mutate(
     intervals::AbstractVector{Interval{T}},
     indices::AbstractVector;
-    factor::T=T(0.1),
-    x_min=xmin(Float32),
-    x_max=xmax(Float32),
+    factor::T=convert(T, 0.1),
+    x_min=xmin(T),
+    x_max=xmax(T),
 ) where {T<:Number}
     intervals_changed = deepcopy(intervals)
     idx = indices
@@ -951,9 +920,9 @@ Note that this scales badly with the number of intervals to consider due to
 combinatorical explosion.
 """
 function coverage_rate(
-    intervals::AbstractVector{Interval{T}},
-    x_min=xmin(Float32),
-    x_max=xmax(Float32),
+    intervals::AbstractVector{Interval{T}};
+    x_min=xmin(T),
+    x_max=xmax(T),
 ) where {T<:Number}
     dims = dimensions(intervals[1])
     K = length(intervals)
@@ -996,8 +965,8 @@ function coverage_rate_approx(
     rng::AbstractRNG,
     intervals::AbstractVector{Interval{T}};
     nsamples::Int=(2^dimensions(intervals[1])) * 128,
-    x_min::T=xmin(Float32),
-    x_max::T=xmax(Float32),
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
 ) where {T<:Number}
     dims = dimensions(intervals[1])
     # Sobol' sequence wants be of a length that is a power of 2.
@@ -1021,8 +990,8 @@ use for computing approximate coverage.
 function coverage_rate_approx(
     intervals::AbstractVector{Interval{T}},
     X::AbstractMatrix{T};
-    x_min::T=xmin(Float32),
-    x_max::T=xmax(Float32),
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
 ) where {T<:Number}
     mm = elemof(X, intervals)
     return coverage_rate_approx(mm)
@@ -1046,9 +1015,9 @@ the input space volume defined by `x_min` and `x_max` and the number of possible
 pairwise overlaps, i.e. the result is in [0, 1]).
 """
 function overlap_rate(
-    intervals;
-    x_min::T=xmin(Float32),
-    x_max::T=xmax(Float32),
+    intervals::AbstractVector{Interval{T}};
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
 ) where {T<:Number}
     vol_X = volume(dimensions(intervals[1]); x_min=x_min, x_max=x_max)
     K = length(intervals)
@@ -1098,8 +1067,8 @@ function overlap_rate_approx(
     # TODO Strictly speaking this should likely also depend on
     # `length(intervals)`
     nsamples::Int=(2^dimensions(intervals[1])) * 128,
-    x_min::T=xmin(Float32),
-    x_max::T=xmax(Float32),
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
 ) where {T<:Number}
     dims = dimensions(intervals[1])
     # Sobol' sequence wants be of a length that is a power of 2.
@@ -1123,8 +1092,8 @@ use for computing approximate overlap rate.
 function overlap_rate_approx(
     intervals::AbstractVector{Interval{T}},
     X::AbstractMatrix{T};
-    x_min::T=xmin(Float32),
-    x_max::T=xmax(Float32),
+    x_min::T=xmin(T),
+    x_max::T=xmax(T),
 ) where {T<:Number}
     mm = elemof(X, intervals)
     return overlap_rate_approx(mm)
@@ -1236,15 +1205,12 @@ julia> using CairoMakie
 ```
 """
 function _visualize_fixcondset()
-    condset = [Interval([0.2f0, 0.2f0], [0.6f0, 0.6f0])]
+    condset = [Interval([0.2, 0.2], [0.6, 0.6])]
 
-    X = convert.(
-        Float32,
-        [
-            0.3 0.3 0.7 0.7
-            0.3 0.7 0.1 0.7
-        ],
-    )
+    X = [
+        0.3 0.3 0.7 0.7
+        0.3 0.7 0.1 0.7
+    ]
 
     function plotit()
         fig = Figure()

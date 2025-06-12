@@ -17,6 +17,8 @@ Note that, for constant models, the output distribution is independent from
 inputs (i.e. only the number of inputs matters for this function).
 """
 
+TDef = Float64
+
 @auto_hash_equals struct ConstantModel{T<:Number}
     "Output distribution."
     dist_out::Distribution
@@ -46,7 +48,7 @@ inputs (i.e. only the number of inputs matters for this function).
 end
 
 """
-    draw_constantmodel([rng::AbstractRNG], T=Float32; isdefault=false)
+    draw_constantmodel([rng::AbstractRNG], T=TDef; isdefault=false)
 
 Draw a random local model with a prediction mean drawn uniformly from [0, 1],
 a prediction noise σ drawn uniformly from [1e-3, 0.2] and an inverse mixing
@@ -57,7 +59,7 @@ floating point number of type `T`.
 """
 function draw_constantmodel(
     rng::AbstractRNG,
-    ::Type{T}=Float32;
+    ::Type{T}=TDef;
     isdefault::Bool=false,
 ) where {T<:Number}
     @warn "`draw_constantmodel` is deprecated in favour of the " *
@@ -67,19 +69,19 @@ function draw_constantmodel(
     # and almost always seems to return `Float64` and we thus transform to `T`
     # manually.
     dist_mean = Uniform(zero(T), one(T))
-    mean_out = T(rand(rng, dist_mean))
+    mean_out = convert(T, rand(rng, dist_mean))
 
     # TODO Derive more sensible and less arbitrary min and max noise values,
     # e.g. based on coef distribution bounds
     std_noise_out_min = one(T) / 1000
     std_noise_out =
-        T(rand(rng, Uniform(std_noise_out_min, std(dist_mean) / 2)))
+        convert(T, (rand(rng, Uniform(std_noise_out_min, std(dist_mean) / 2))))
     if isdefault
         # If this is a default rule, set its mixing weight to the smallest
         # positive number.
         coef_mix = nextfloat(zero(T))
     else
-        coef_mix = T(rand(rng, Uniform(0.01, one(T))))
+        coef_mix = convert(T, rand(rng, Uniform(0.01, one(T))))
     end
     return ConstantModel{T}(
         Normal{T}(mean_out, std_noise_out),
@@ -87,10 +89,7 @@ function draw_constantmodel(
         isdefault=isdefault,
     )
 end
-draw_constantmodel(
-    ::Type{T}=Float32;
-    isdefault::Bool=false,
-) where {T<:Number} =
+draw_constantmodel(::Type{T}=TDef; isdefault::Bool=false) where {T<:Number} =
     draw_constantmodel(Random.default_rng(), T; isdefault=isdefault)
 
 """

@@ -1,58 +1,57 @@
+using Random
 using RSLModels.Intervals
 
-T = Float32
+T = Float64
 
 # intersection
 
-i1 = Intervals.draw_interval([0.5f0]; spread_min=0.2f0)
-i2 = Intervals.draw_interval([0.5f0]; spread_min=0.2f0)
+i1 = Intervals.draw_interval([0.5]; spread_min=0.2)
+i2 = Intervals.draw_interval([0.5]; spread_min=0.2)
 @test intersection(i1, i2) != nothing
 
-i3 = Intervals.Interval(i1.ubound, i1.ubound .+ 0.2f0)
+i3 = Intervals.Interval(i1.ubound, i1.ubound .+ 0.2)
 inters13 = intersection(i1, i3)
 @test inters13.lbound == inters13.ubound
 
-i4 =
-    Intervals.Interval(i1.ubound, i1.ubound .+ 0.2f0; lopen=BitVector((true,)))
+i4 = Intervals.Interval(i1.ubound, i1.ubound .+ 0.2; lopen=BitVector((true,)))
 @test intersection(i1, i4) == nothing
 
-i4 =
-    Intervals.Interval(i1.ubound, i1.ubound .+ 0.2f0; uopen=BitVector((true,)))
+i4 = Intervals.Interval(i1.ubound, i1.ubound .+ 0.2; uopen=BitVector((true,)))
 @test intersection(i1, i4) != nothing
 
 i4 = Intervals.Interval(
     i1.ubound,
-    i1.ubound .+ 0.2f0;
+    i1.ubound .+ 0.2;
     lopen=BitVector((true,)),
     uopen=BitVector((true,)),
 )
 @test intersection(i1, i4) == nothing
 
-i1 = Intervals.draw_interval([0.5f0, 0.5f0, 0.5f0]; spread_min=0.2f0)
-i2 = Intervals.draw_interval([0.5f0, 0.5f0, 0.5f0]; spread_min=0.2f0)
+i1 = Intervals.draw_interval([0.5, 0.5, 0.5]; spread_min=0.2)
+i2 = Intervals.draw_interval([0.5, 0.5, 0.5]; spread_min=0.2)
 @test intersection(i1, i2) != nothing
 
-i3 = Intervals.Interval(i1.ubound, i1.ubound .+ 0.2f0)
+i3 = Intervals.Interval(i1.ubound, i1.ubound .+ 0.2)
 inters13 = intersection(i1, i3)
 @test inters13.lbound == inters13.ubound
 
 i4 = Intervals.Interval(
     i1.ubound,
-    i1.ubound .+ 0.2f0;
+    i1.ubound .+ 0.2;
     lopen=BitVector((true, false, false)),
 )
 @test intersection(i1, i4) == nothing
 
 i4 = Intervals.Interval(
     i1.ubound,
-    i1.ubound .+ 0.2f0;
+    i1.ubound .+ 0.2;
     uopen=BitVector((true, false, false)),
 )
 @test intersection(i1, i4) != nothing
 
 i4 = Intervals.Interval(
     i1.ubound,
-    i1.ubound .+ 0.2f0;
+    i1.ubound .+ 0.2;
     lopen=BitVector((false, true, false)),
     uopen=BitVector((false, false, true)),
 )
@@ -61,10 +60,10 @@ i4 = Intervals.Interval(
 # draw
 
 dim = 3
-spread_min = 0.1f0
-spread_max = 0.3f0
-x_min = 0.0f0
-x_max = 1.0f0
+spread_min = 0.1
+spread_max = 0.3
+x_min = 0.0
+x_max = 1.0
 
 spread = Intervals.draw_spread(
     dim;
@@ -79,7 +78,7 @@ spread = Intervals.draw_spread(
 @test all(x_min .<= spread)
 @test all(spread .<= x_max)
 
-x = [0.4f0, 0.3f0, 0.5f0]
+x = [0.4, 0.3, 0.5]
 
 interval = draw_interval(
     x;
@@ -118,8 +117,8 @@ for seed in 1:30
     for dims in [1, 2, 3, 5]
         let rng = Random.Xoshiro(seed),
             N = 50,
-            X = convert.(Float32, rand(rng, dims, N)),
-            idx = sample(rng, 1:N),
+            X = rand(rng, dims, N),
+            idx = rand(rng, 1:N),
             x = X[:, idx],
             minincl = 3,
             intrvl = draw_interval(rng, x, X, minincl)

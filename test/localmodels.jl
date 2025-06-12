@@ -22,7 +22,7 @@ dim = 3
 end
 
 @testset "LocalModel output shapes" begin
-    T = Float32
+    T = Float64
     model = draw_constantmodel(T)
     N = 100
     X = rand(T, dim, N)

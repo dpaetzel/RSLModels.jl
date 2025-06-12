@@ -1,3 +1,6 @@
+"""
+Deprecated, use ScoresLiterate.
+"""
 module Scores
 
 using ..Intervals

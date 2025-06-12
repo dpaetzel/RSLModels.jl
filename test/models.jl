@@ -5,7 +5,7 @@ using Random
 dims = 5
 model = draw_model(dims)
 
-T = Float32
+T = Float64
 N = 100
 K = length(model.conditions)
 X = rand(T, dims, N)
@@ -61,8 +61,7 @@ end
 
 @testset "Model output shapes" begin
     dims = 3
-    T = Float32
-    for model in [draw_model(dims, T), draw_model_independent(dims, 7, T)]
+    for model in [draw_model(dims), draw_model_independent(dims, 7, T)]
         n = 100
         X = rand(T, dims, n)
 
@@ -71,31 +70,6 @@ end
         @test size(output_mean(model, X)) == (n,)
         @test size(output_variance(model, X)) == (n,)
     end
-end
-
-# Check whether minperrule is respected.
-
-rng = Random.Xoshiro(2)
-for _ in 1:100
-    dgp = draw_model(rng, 2)
-
-    X, y, M = Models.drawdata_minperrule(
-        rng,
-        dgp,
-        (nrules_ndef(dgp) + 1) * 2;
-        minperrule=2,
-    )
-
-    for mcol in eachcol(M)
-        @test count(mcol) >= 2
-    end
-
-    # X, y, M =
-    #     drawdata_perrule(rng, dgp, (nrules_ndef(dgp) + 1) * 2; minperrule=2)
-
-    # for mcol in eachcol(M)
-    #     @test count(mcol) >= 2
-    # end
 end
 
 seed = 1122
