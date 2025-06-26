@@ -190,7 +190,14 @@ Precomputed values for the number of data points N for some dimensionalities.
 
 We could read these from disk but for simplicity's sake, they're hardcoded here.
 """
-const Ns_precomputed = Dict(2 => 256, 5 => 4096, 9 => 65536, 14 => 524288)
+const Ns_precomputed = Dict(
+    2 => 128,
+    5 => 4096,
+    8 => 32768,
+    9 => 65536,
+    11 => 131072,
+    14 => 524288,
+)
 
 """
     drawinputs([rng, ]model, N)
