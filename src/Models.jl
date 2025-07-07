@@ -20,6 +20,7 @@ export Model,
     match,
     nrules_ndef,
     output,
+    output!,
     output_dist,
     output_mean,
     output_variance
@@ -359,19 +360,59 @@ function AbstractModels.output(
     usemmap=false,
 ) where {T<:Number}
     N = size(X, 2)
-    models = model.local_models
-    Kall = length(models)
-
-    # Note that we reuse these for each data point.
-    outs = Vector{T}(undef, Kall)
-    mixs = Vector{T}(undef, Kall)
-
     y = if usemmap
         (path_y, io_y) = mktemp(tempdir())
         mmap(io_y, Vector{T}, N)
     else
         Vector{T}(undef, N)
     end
+
+    return AbstractModels.output!(rng, y, model, X; matching_matrix)
+end
+AbstractModels.output(
+    model::Model{T},
+    X::AbstractMatrix{T};
+    matching_matrix::AbstractMatrix{Bool}=match(model, X),
+    usemmap=false,
+) where {T<:Number} = AbstractModels.output(
+    Random.default_rng(),
+    model,
+    X;
+    matching_matrix=matching_matrix,
+    usemmap=usemmap,
+)
+
+"""
+    output!(rng::AbstractRNG, y, model::Model, X; <keyword arguments>)
+
+In-place version of `output`.
+
+# Arguments
+
+- `rng::AbstractRNG`: RNG to use for sampling.
+- `y::AbstractVector{T}`: Allocated vector to write outputs to.
+- `model::Model`: Model for generating outputs.
+- `X::AbstractMatrix{T}`: Inputs to generate output for.
+- `matching_matrix::AbstractMatrix{Bool}=match(model, X)`: Precomputed matching
+  matrix.
+"""
+function AbstractModels.output!(
+    rng::AbstractRNG,
+    y::AbstractVector{T},
+    model::Model{T},
+    X::AbstractMatrix{T};
+    matching_matrix::AbstractMatrix{Bool}=match(model, X),
+) where {T<:Number}
+    @assert size(X, 2) == size(y, 1) "X and preallocated y have to have " *
+                                     "same length"
+
+    N = size(X, 2)
+    models = model.local_models
+    Kall = length(models)
+
+    # Note that we reuse these for each data point.
+    outs = Vector{T}(undef, Kall)
+    mixs = Vector{T}(undef, Kall)
 
     # Note that this duplicates code somewhat from `mixing` (see below).
     # TODO Resolve duplication with `mixing`
@@ -393,18 +434,6 @@ function AbstractModels.output(
     end
     return y
 end
-AbstractModels.output(
-    model::Model{T},
-    X::AbstractMatrix{T};
-    matching_matrix::AbstractMatrix{Bool}=match(model, X),
-    usemmap=false,
-) where {T<:Number} = AbstractModels.output(
-    Random.default_rng(),
-    model,
-    X;
-    matching_matrix=matching_matrix,
-    usemmap=usemmap,
-)
 
 """
     output_dist(model::Model, X; matching_matrix=match(model, X))
