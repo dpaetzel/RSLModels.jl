@@ -180,7 +180,7 @@ checkaxes(x::AbstractVector, interval::Interval) =
     axes(x, 1) == axes(interval.lbound, 1) ? nothing :
     error("axes do not match")
 
-checkaxes(X::AbstractMatrix, intervals::Vector) =
+checkaxes(X::AbstractMatrix, intervals::AbstractVector) =
     all(
         Ref(axes(X, 1)) .== axes.([intrvl.lbound for intrvl in intervals], 1),
     ) ? nothing : error("axes do not match")
