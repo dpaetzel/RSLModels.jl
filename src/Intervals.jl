@@ -173,17 +173,15 @@ end
 end
 
 checkaxes(X::AbstractMatrix, interval::Interval) =
-    axes(X, 1) == axes(interval.lbound, 1) ? nothing :
-    error("axes do not match")
+    axes(X, 1) == axes(interval.lbound, 1) || error("axes do not match")
 
 checkaxes(x::AbstractVector, interval::Interval) =
-    axes(x, 1) == axes(interval.lbound, 1) ? nothing :
-    error("axes do not match")
+    axes(x, 1) == axes(interval.lbound, 1) || error("axes do not match")
 
 checkaxes(X::AbstractMatrix, intervals::AbstractVector) =
     all(
         Ref(axes(X, 1)) .== axes.([intrvl.lbound for intrvl in intervals], 1),
-    ) ? nothing : error("axes do not match")
+    ) || error("axes do not match")
 
 function elemof(
     X::AbstractMatrix{T},
