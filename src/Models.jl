@@ -495,6 +495,7 @@ Compute a mixing weight for each local model for each data point.
 function mixing(
     models::AbstractVector{ConstantModel{T}},
     matching_matrix::AbstractMatrix{Bool};
+    out::AbstractMatrix{T}=Matrix{T}(undef, size(matching_matrix)...),
     nocheck::Bool=true,
 ) where {T<:Number}
     # TODO Resolve duplication with `output`
@@ -502,21 +503,35 @@ function mixing(
         check_matching_matrix(matching_matrix)
     end
 
-    coefs_mix = [model.coef_mix for model in models]
-    coefs_mix = coefs_mix' .* matching_matrix
+    @assert length(models) == size(matching_matrix, 2)
+
+    # Results in the same `coefs_mix` matrix as the following loop but performs
+    # more allocations.
+    # coefs_mix = [model.coef_mix for model in models]
+    # coefs_mix = coefs_mix' .* matching_matrix
+    coefs_mix = out
+    @inbounds for (k, model) in enumerate(models)
+        coef = model.coef_mix
+        for n in axes(matching_matrix, 1)
+            coefs_mix[n, k] = matching_matrix[n, k] ? coef : zero(T)
+        end
+    end
 
     # Mixing coefficients are allowed to be `Inf` but these cases need to be
     # handled properly. If at least one of the mixing coefficients is `Inf`, we
     # set all non-`Inf` mixing coefficients to 0.0 and all `Inf`s to 1.0. This
     # yields equal mixing between the rules with `Inf`s.
     for row in eachrow(coefs_mix)
-        if any(isinf.(row))
-            row[(!).(isinf.(row))] .= 0.0
-            row[isinf.(row)] .= 1.0
+        if any(isinf, row)
+            mask = isinf.(row)
+            row[.!mask] .= 0.0
+            row[mask] .= 1.0
         end
     end
 
-    return coefs_mix ./ sum(coefs_mix; dims=2)
+    # Normalize in-place.
+    coefs_mix ./= sum(coefs_mix; dims=2)
+    return coefs_mix
 end
 
 """

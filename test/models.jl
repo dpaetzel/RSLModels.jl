@@ -76,3 +76,31 @@ seed = 1122
 X1 = Models.drawinputs(Random.Xoshiro(seed), model)
 X2 = Models.drawinputs(Random.Xoshiro(seed), model)
 @test X1 == X2
+
+@testset "Optimizations for mixing(…)" begin
+    rng = Random.Xoshiro(12585818)
+
+    DX = 3
+    N = 300
+    X = rand(rng, DX, N)
+
+    model = draw_model(rng, DX)
+    K = length(model.conditions)
+    models = model.local_models
+    matching_matrix = Models.match(model, X)
+
+    result = Models.mixing(models, matching_matrix)
+
+    # Old, inefficient computation.
+    coefs_mix = [model.coef_mix for model in models]
+    coefs_mix = coefs_mix' .* matching_matrix
+    for row in eachrow(coefs_mix)
+        if any(isinf.(row))
+            row[(!).(isinf.(row))] .= 0.0
+            row[isinf.(row)] .= 1.0
+        end
+    end
+    result_old = coefs_mix ./ sum(coefs_mix; dims=2)
+
+    @test result == result_old
+end
