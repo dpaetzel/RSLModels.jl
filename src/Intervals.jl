@@ -324,8 +324,8 @@ function maxgeneral(
     x_max::T=xmax(T),
 ) where {T<:Number}
     return Interval{T}(
-        repeat([x_min], dims),
-        repeat([x_max], dims);
+        fill(x_min, dims),
+        fill(x_max, dims);
         isdefault=isdefault,
     )
 end
