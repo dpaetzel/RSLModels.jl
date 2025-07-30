@@ -330,12 +330,8 @@ function drawdata(
 end
 drawdata(model, N=nothing) = drawdata(Random.default_rng(), model, N)
 
-function match(
-    model::Model{T},
-    X::AbstractMatrix{T};
-    usemmap=false,
-) where {T<:Number}
-    return elemof(X, model.conditions; usemmap=usemmap)
+function match(model::Model{T}, X::AbstractMatrix{T}) where {T<:Number}
+    return elemof(X, model.conditions)
 end
 
 """
