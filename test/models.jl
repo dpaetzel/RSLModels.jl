@@ -72,10 +72,12 @@ end
     end
 end
 
-seed = 1122
-X1 = Models.drawinputs(Random.Xoshiro(seed), model)
-X2 = Models.drawinputs(Random.Xoshiro(seed), model)
-@test X1 == X2
+@testset "Determinism" begin
+    seed = 1122
+    X1 = Models.drawinputs(Random.Xoshiro(seed), model)
+    X2 = Models.drawinputs(Random.Xoshiro(seed), model)
+    @test X1 == X2
+end
 
 @testset "Optimizations for mixing(…)" begin
     rng = Random.Xoshiro(12585818)
