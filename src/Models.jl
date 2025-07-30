@@ -358,7 +358,24 @@ end
 drawdata(model, N=nothing) = drawdata(Random.default_rng(), model, N)
 
 function match(model::Model{T}, X::AbstractMatrix{T}) where {T<:Number}
-    return elemof(X, model.conditions)
+    out = Matrix{Bool}(undef, 300, length(model.conditions))
+    match!(out, model, X)
+    return out
+end
+
+function match!(
+    out::AbstractMatrix{Bool},
+    model::Model{T},
+    X::AbstractMatrix{T},
+) where {T<:Real}
+    N = size(X, 2)
+    K = length(model.conditions)
+    @assert size(out) == (N, K)
+
+    @inbounds for k in 1:K
+        Intervals.elemof!(view(out, :, k), X, model.conditions[k])
+    end
+    return out
 end
 
 """

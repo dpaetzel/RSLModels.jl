@@ -5,6 +5,7 @@ using Random
 using RSLModels.AbstractModels
 using RSLModels.Models
 using RSLModels.Utils
+using RSLModels.Intervals
 
 dims = 5
 model = draw_model(dims)
@@ -248,4 +249,20 @@ end
     (; out, model, wmix) = setup(rng)
     allocated = @ballocated Models.output_mean!($out, $model, $wmix)
     @test allocated == 0
+end
+
+@testset "In-place match" begin
+    rng = Random.Xoshiro(832381)
+    DX = 3
+    N = 300
+    model = draw_model(DX)
+    X = rand(rng, DX, N)
+
+    result = Matrix{Bool}(undef, 300, length(model.conditions))
+    Models.match!(result, model, X)
+
+    # Old, allocating computation.
+    result_old = Intervals.elemof(X, model.conditions)
+
+    @test result == result_old
 end
