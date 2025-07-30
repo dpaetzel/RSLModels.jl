@@ -265,4 +265,6 @@ end
     result_old = Intervals.elemof(X, model.conditions)
 
     @test result == result_old
+
+    @test result == Models.match(model, X)
 end

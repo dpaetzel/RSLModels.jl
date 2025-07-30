@@ -358,7 +358,12 @@ end
 drawdata(model, N=nothing) = drawdata(Random.default_rng(), model, N)
 
 function match(model::Model{T}, X::AbstractMatrix{T}) where {T<:Number}
-    out = Matrix{Bool}(undef, 300, length(model.conditions))
+    N = size(X, 2)
+    # TODO Most K should actually be K+1 because K is in the theory the number
+    # of non-default rules (and these here include the default rule typically).
+    K = length(model.conditions)
+
+    out = Matrix{Bool}(undef, N, K)
     match!(out, model, X)
     return out
 end
