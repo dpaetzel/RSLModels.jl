@@ -18,12 +18,12 @@ export Model,
     draw_model_independent,
     fitmodel,
     match,
+    mixing!,
     nrules_ndef,
     output,
     output!,
-    output_dist,
-    output_mean,
-    output_variance
+    output_mean!,
+    output_variance!
 
 # Bind these to shorter names for convenience.
 const TDef = Intervals.TDef
@@ -426,6 +426,9 @@ function AbstractModels.output!(
     X::AbstractMatrix{T};
     matching_matrix::AbstractMatrix{Bool}=match(model, X),
 ) where {T<:Number}
+    # TODO For performance and since the output distribution is tractable this
+    # should probably rather compute μ and σ for each data point and then draw
+    # from the normal
     @assert size(X, 2) == size(y, 1) "X and preallocated y have to have " *
                                      "same length"
 
@@ -468,8 +471,18 @@ function AbstractModels.output_dist(
     X::AbstractMatrix{T};
     matching_matrix::AbstractMatrix{Bool}=match(model, X),
 ) where {T<:Number}
-    means = output_mean(model, X; matching_matrix=matching_matrix)
-    vars = output_variance(model, X; matching_matrix=matching_matrix)
+    check_matching_matrix(matching_matrix; X=X)
+    DX, N = size(X)
+    K = length(model.conditions)
+
+    wmix = Matrix{T}(undef, N, K)
+    mixing!(wmix, model.local_models, matching_matrix)
+
+    means = Vector{T}(undef, N)
+    output_mean!(means, model, wmix)
+
+    vars = Vector{T}(undef, N)
+    vars = output_variance!(vars, model, wmix)
 
     return Normal.(means, sqrt.(vars))
 end
@@ -485,9 +498,35 @@ function AbstractModels.output_mean(
     matching_matrix::AbstractMatrix{Bool}=match(model, X),
 ) where {T<:Number}
     check_matching_matrix(matching_matrix; X=X)
+    DX, N = size(X)
+    K = length(model.conditions)
 
-    outs = AbstractModels.output_mean(model.local_models, X)
-    return mix(model.local_models, outs, matching_matrix)
+    wmix = Matrix{T}(undef, N, K)
+    mixing!(wmix, model.local_models, matching_matrix)
+
+    out = Vector{T}(undef, N)
+    output_mean!(out, model, wmix)
+
+    return out
+end
+
+"""
+In-place variant with 0 allocations.
+"""
+function output_mean!(
+    out::AbstractVector{T},
+    model::Model{T},
+    wmix::AbstractMatrix{T},
+) where {T}
+    # Accumulate Σ μ_k * w_{nk}.
+    fill!(out, zero(T))
+    @inbounds for k in eachindex(model.local_models)
+        col = view(wmix, :, k)
+        @inbounds @simd for n in eachindex(col)
+            out[n] += model.local_models[k].dist_out.μ * col[n]
+        end
+    end
+    return out
 end
 
 """
@@ -501,77 +540,106 @@ function AbstractModels.output_variance(
     matching_matrix::AbstractMatrix{Bool}=match(model, X),
 ) where {T<:Number}
     check_matching_matrix(matching_matrix; X=X)
+    DX, N = size(X)
+    K = length(model.conditions)
 
-    vars = [m.dist_out.σ for m in model.local_models]
-    mix = mixing(model.local_models, matching_matrix)
-    return vec(sum(vars' .* mix .^ 2; dims=2))
+    wmix = Matrix{T}(undef, N, K)
+    mixing!(wmix, model.local_models, matching_matrix)
+
+    out = Vector{T}(undef, N)
+    output_variance!(out, model, wmix)
+
+    return out
 end
 
 """
-Compute a mixing weight for each local model for each data point.
-
-
-# Arguments
-
-- `nocheck::Bool=true`: Whether to check the matching matrix.
+In-place variant with 0 allocations.
 """
-function mixing(
-    models::AbstractVector{ConstantModel{T}},
-    matching_matrix::AbstractMatrix{Bool};
-    out::AbstractMatrix{T}=Matrix{T}(undef, size(matching_matrix)...),
-    nocheck::Bool=true,
-) where {T<:Number}
-    # TODO Resolve duplication with `output`
-    if !nocheck
-        check_matching_matrix(matching_matrix)
-    end
-
-    @assert length(models) == size(matching_matrix, 2)
-
-    # Results in the same `coefs_mix` matrix as the following loop but performs
-    # more allocations.
-    # coefs_mix = [model.coef_mix for model in models]
-    # coefs_mix = coefs_mix' .* matching_matrix
-    coefs_mix = out
-    @inbounds for (k, model) in enumerate(models)
-        coef = model.coef_mix
-        for n in axes(matching_matrix, 1)
-            coefs_mix[n, k] = matching_matrix[n, k] ? coef : zero(T)
+function output_variance!(
+    out::AbstractVector{T},
+    model::Model{T},
+    wmix::AbstractMatrix{T},
+) where {T}
+    # Accumulate Σ σ_k * w_{nk}².
+    fill!(out, zero(T))
+    @inbounds for k in eachindex(model.local_models)
+        col = view(wmix, :, k)
+        @inbounds @simd for n in eachindex(col)
+            out[n] += model.local_models[k].dist_out.σ * col[n]^2
         end
     end
-
-    # Mixing coefficients are allowed to be `Inf` but these cases need to be
-    # handled properly. If at least one of the mixing coefficients is `Inf`, we
-    # set all non-`Inf` mixing coefficients to 0.0 and all `Inf`s to 1.0. This
-    # yields equal mixing between the rules with `Inf`s.
-    for row in eachrow(coefs_mix)
-        if any(isinf, row)
-            mask = isinf.(row)
-            row[.!mask] .= 0.0
-            row[mask] .= 1.0
-        end
-    end
-
-    # Normalize in-place.
-    coefs_mix ./= sum(coefs_mix; dims=2)
-    return coefs_mix
+    return out
 end
 
-"""
-Mix the given outputs of the given models based on the given matching matrix.
-"""
-function mix(
+function mixing!(
+    out::AbstractMatrix{T},
     models::AbstractVector{ConstantModel{T}},
-    outputs::AbstractMatrix{T},
-    matching_matrix::AbstractMatrix{Bool},
-) where {T<:Number}
-    # TODO Resolve duplication with `output`
+    matching::AbstractMatrix{Bool};
+) where {T}
+    @assert size(out) == size(matching)
+    @assert length(models) == size(matching, 2)
 
-    # The first dimension of the matching matrix (and therefore of the
-    # data structure that this results in) is the dimension of the number of
-    # input data points. The second dimension are the models, therefore sum over
-    # the second dimension.
-    return vec(sum(outputs .* mixing(models, matching_matrix); dims=2))
+    # TODO This just trusts that everything is correctly shaped
+    @inbounds for k in axes(out, 2)
+        c = models[k].coef_mix
+        for n in axes(out, 1)
+            out[n, k] = matching[n, k] ? c : zero(T)
+        end
+    end
+
+    # Normalize and handle Infs.
+    @inbounds for n in axes(out, 1)
+        # First pass: Detect Inf, collect sum.
+        found_inf = false
+        s = zero(T)
+        for k in axes(out, 2)
+            v = out[n, k]
+            if isinf(v)
+                found_inf = true
+                break
+            end
+            s += v
+        end
+
+        # If at least one Inf was found, replace non-Inf with 0, Inf with 1 and
+        # count Infs for normalization (summing doesn't make sense).
+        if found_inf
+            # Restart counting from 0, now count Infs (which will be 1s after
+            # this loop, i.e. build the sum of 1s).
+            s = zero(T)
+            for k in axes(out, 2)
+                if isinf(out[n, k])
+                    out[n, k] = one(T)
+                    s += one(T)
+                else
+                    out[n, k] = zero(T)
+                end
+            end
+        end
+
+        # Normalize! s is at this point always the sum of this (the n'th) row.
+        # If no Inf was there, then the first loop computed the sum fully. If
+        # there was at least one Inf, then everything but the Infs is 0 and the
+        # Infs are 1s and those were counted by the second loop.
+        #
+        # If the sum is a subnormal number, we have to do /= s to not get NaN or
+        # Inf (division is slower by a considerable factor than multiplication
+        # which is why this if branch is sensible).
+        #
+        # Note that s > 0 due to expecting at least one matching rule (i.e. at
+        # least the default rule).
+        if s <= floatmin(T)
+            for k in axes(out, 2)
+                out[n, k] /= s
+            end
+        else
+            invsum = inv(s)
+            for k in axes(out, 2)
+                out[n, k] *= invsum
+            end
+        end
+    end
+    return out
 end
 
 """

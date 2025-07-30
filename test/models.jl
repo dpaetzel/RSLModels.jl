@@ -1,6 +1,10 @@
+using BenchmarkTools
 using Distributions
-using RSLModels.Models
 using Random
+
+using RSLModels.AbstractModels
+using RSLModels.Models
+using RSLModels.Utils
 
 dims = 5
 model = draw_model(dims)
@@ -91,18 +95,157 @@ end
     models = model.local_models
     matching_matrix = Models.match(model, X)
 
-    result = Models.mixing(models, matching_matrix)
+    wmix = Matrix{Float64}(undef, size(matching_matrix)...)
+    result = Models.mixing!(wmix, models, matching_matrix)
 
-    # Old, inefficient computation.
-    coefs_mix = [model.coef_mix for model in models]
-    coefs_mix = coefs_mix' .* matching_matrix
-    for row in eachrow(coefs_mix)
+    # Old, less efficient computation.
+    wmix = [model.coef_mix for model in models]
+    wmix = wmix' .* matching_matrix
+    for row in eachrow(wmix)
         if any(isinf.(row))
             row[(!).(isinf.(row))] .= 0.0
             row[isinf.(row)] .= 1.0
         end
     end
-    result_old = coefs_mix ./ sum(coefs_mix; dims=2)
+    result_old = wmix ./ sum(wmix; dims=2)
 
-    @test result == result_old
+    # The new path yields slightly different numbers but only at the ≈1e-10
+    # resolution.
+    @test result ≈ result_old
+
+    function setup(rng)
+        # Setup.
+        DX = 8
+        N = 32000
+        X = rand(rng, DX, N)
+        y = randn(rng, N)
+        # Read these off of the pilot run plots in the manuscript to make this setup
+        # part a bit faster.
+        mean_beta = 0.75
+        rate_var_beta = 0.5
+        distbeta =
+            fit_moments(Beta, mean_beta, varfromrate(mean_beta, rate_var_beta))
+        model =
+            draw_model(rng, DX; params_spread=(; a=distbeta.α, b=distbeta.β))
+
+        T = Float64
+        N = size(X, 2)
+        K = length(model.conditions)
+        matching = Models.match(model, X)
+        out = Matrix{T}(undef, N, K)
+        models = model.local_models
+
+        return (; out, models, matching)
+    end
+    (; out, models, matching) = setup(rng)
+    allocated = @ballocated Models.mixing!($out, $models, $matching)
+    @test allocated == 0
+end
+
+@testset "Optimizations for output_variance(…)" begin
+    rng = Random.Xoshiro(1258345818)
+
+    DX = 3
+    N = 300
+    X = rand(rng, DX, N)
+
+    model = draw_model(rng, DX)
+    K = length(model.conditions)
+    models = model.local_models
+    matching_matrix = Models.match(model, X)
+
+    result = AbstractModels.output_variance(model, X)
+
+    # Old, less efficient computation.
+    vars = [m.dist_out.σ for m in model.local_models]
+    wmix = Matrix{T}(undef, N, K)
+    Models.mixing!(wmix, model.local_models, matching_matrix)
+    result_old = vec(sum(vars' .* wmix .^ 2; dims=2))
+
+    # The new path yields slightly different numbers but only at the ≈1e-10
+    # resolution.
+    @test result ≈ result_old
+
+    function setup_variance(rng)
+        # Setup.
+        DX = 8
+        N = 32000
+        X = rand(rng, DX, N)
+        y = randn(rng, N)
+        # Read these off of the pilot run plots in the manuscript to make this setup
+        # part a bit faster.
+        mean_beta = 0.75
+        rate_var_beta = 0.5
+        distbeta =
+            fit_moments(Beta, mean_beta, varfromrate(mean_beta, rate_var_beta))
+        model =
+            draw_model(rng, DX; params_spread=(; a=distbeta.α, b=distbeta.β))
+
+        T = Float64
+        N = size(X, 2)
+        K = length(model.conditions)
+        matching_matrix = Models.match(model, X)
+        out = Vector{T}(undef, N)
+        wmix = Matrix{T}(undef, N, K)
+        Models.mixing!(wmix, model.local_models, matching_matrix)
+
+        return (; out, model, wmix, matching_matrix)
+    end
+    (; out, model, wmix) = setup_variance(rng)
+    allocated = @ballocated Models.output_variance!($out, $model, $wmix)
+    @test allocated == 0
+end
+
+@testset "Optimizations for output_mean(…)" begin
+    rng = Random.Xoshiro(231345818)
+
+    DX = 3
+    N = 300
+    X = rand(rng, DX, N)
+
+    model = draw_model(rng, DX)
+    K = length(model.conditions)
+    models = model.local_models
+    matching_matrix = Models.match(model, X)
+
+    result = AbstractModels.output_mean(model, X)
+
+    # Old, less efficient computation.
+    outs = AbstractModels.output_mean(model.local_models, X)
+    wmix = Matrix{T}(undef, N, K)
+    Models.mixing!(wmix, model.local_models, matching_matrix)
+    result_old = vec(sum(outs .* wmix; dims=2))
+
+    # The new path yields slightly different numbers but only at the ≈1e-10
+    # resolution.
+    @test result ≈ result_old
+
+    function setup(rng)
+        # Setup.
+        DX = 8
+        N = 32000
+        X = rand(rng, DX, N)
+        y = randn(rng, N)
+        # Read these off of the pilot run plots in the manuscript to make this setup
+        # part a bit faster.
+        mean_beta = 0.75
+        rate_var_beta = 0.5
+        distbeta =
+            fit_moments(Beta, mean_beta, varfromrate(mean_beta, rate_var_beta))
+        model =
+            draw_model(rng, DX; params_spread=(; a=distbeta.α, b=distbeta.β))
+
+        T = Float64
+        N = size(X, 2)
+        K = length(model.conditions)
+        matching_matrix = Models.match(model, X)
+        out = Vector{T}(undef, N)
+        wmix = Matrix{T}(undef, N, K)
+        Models.mixing!(wmix, model.local_models, matching_matrix)
+
+        return (; out, model, wmix)
+    end
+    (; out, model, wmix) = setup(rng)
+    allocated = @ballocated Models.output_mean!($out, $model, $wmix)
+    @test allocated == 0
 end
