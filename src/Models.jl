@@ -30,17 +30,26 @@ const TDef = Intervals.TDef
 const xmin = Intervals.xmin
 const xmax = Intervals.xmax
 
-@auto_hash_equals struct Model{T<:Number}
-    conditions::AbstractVector
-    local_models::AbstractVector
+@auto_hash_equals struct Model{
+    T<:Number,
+    # AbstractVectors because we want to allow views here.
+    V1<:AbstractVector{Interval{T}},
+    V2<:AbstractVector{ConstantModel{T}},
+}
+    conditions::V1
+    local_models::V2
     x_min::T
     x_max::T
-    function Model{T}(
-        conditions::AbstractVector,
-        local_models::AbstractVector;
+    function Model{T,V1,V2}(
+        conditions::V1,
+        local_models::V2;
         x_min=xmin(T),
         x_max=xmax(T),
-    ) where {T<:Number}
+    ) where {
+        T<:Number,
+        V1<:AbstractVector{Interval{T}},
+        V2<:AbstractVector{ConstantModel{T}},
+    }
         dims = Intervals.dimensions(conditions[1])
         if length(conditions) != length(local_models)
             error(
@@ -52,6 +61,19 @@ const xmax = Intervals.xmax
         return new(conditions, local_models, x_min, x_max)
     end
 end
+
+# Convenience so that I don't have to write `Model{<complicated types>}`.
+Model(
+    conditions::AbstractVector{Interval{T}},
+    local_models::AbstractVector{ConstantModel{T}};
+    x_min=xmin(T),
+    x_max=xmax(T),
+) where {T<:Number} = Model{T,typeof(conditions),typeof(local_models)}(
+    conditions,
+    local_models;
+    x_min=x_min,
+    x_max=x_max,
+)
 
 """
 Number of nondefault rules in the model.
@@ -96,7 +118,7 @@ function draw_model_independent(
         isdefault=true,
     )
     push!(local_models, lomo_default)
-    return Model{T}(conditions, local_models)
+    return Model(conditions, local_models)
 end
 draw_model_independent(
     dims::Integer,
@@ -183,7 +205,12 @@ function draw_model(
 
     lomos = ConstantModel{T}.(Normal{T}.(μ, σ), coef_mix, isdefault)
 
-    return Model{T}(condset, lomos; x_min=x_min, x_max=x_max)
+    return Model{T,Vector{Interval{T}},Vector{ConstantModel{T}}}(
+        condset,
+        lomos;
+        x_min=x_min,
+        x_max=x_max,
+    )
 end
 
 """
