@@ -21,14 +21,14 @@ TDef = Float64
 
 @auto_hash_equals struct ConstantModel{T<:Number}
     "Output distribution."
-    dist_out::Distribution
+    dist_out::Normal{T}
     "Mixing coefficient."
     coef_mix::T
     # Whether this is a default rule (and should thus not undergo mixing
     # coefficient fixing).
     isdefault::Bool
     function ConstantModel{T}(
-        dist_out::Distribution,
+        dist_out::Normal{T},
         coef_mix::T,
         # Whether this is a default rule (and should thus not undergo mixing
         # coefficient fixing).
@@ -37,7 +37,7 @@ TDef = Float64
         return new(dist_out, coef_mix, isdefault)
     end
     function ConstantModel{T}(
-        dist_out::Distribution,
+        dist_out::Normal{T},
         coef_mix::T;
         # Whether this is a default rule (and should thus not undergo mixing
         # coefficient fixing).
