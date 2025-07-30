@@ -183,30 +183,14 @@ checkaxes(X::AbstractMatrix, intervals::AbstractVector) =
         Ref(axes(X, 1)) .== axes.([intrvl.lbound for intrvl in intervals], 1),
     ) || error("axes do not match")
 
-function elemof(
-    X::AbstractMatrix{T},
-    interval::Interval{T};
-    usemmap=false,
-) where {T<:Number}
+function elemof(X::AbstractMatrix{T}, interval::Interval{T}) where {T<:Number}
     # This has almost no performance penalty but allows me to use `@inbounds`
     # and unsafe `_elemof` below.
     checkaxes(X, interval)
 
     axisN = axes(X, 2)
 
-    if usemmap
-        # TODO Return the handle as well so it can be closed (same for all other
-        # mmap usages)
-        @error """Since I switched to `@inbounds` and want to create `out`
-               safely, I would change the `mmap` call but since I don't use that
-               right now anyways, I'll defer it to future David, if he needs
-               it."""
-        error("memmap not supported any more (see comment)")
-        (path_out, io_out) = mktemp(tempdir())
-        out = mmap(io_out, Vector{Bool}, N)
-    else
-        out = similar(Array{Bool}, axisN)
-    end
+    out = similar(Array{Bool}, axisN)
 
     for n in axisN
         @inbounds out[n] = _elemof(view(X, :, n), interval)
@@ -217,8 +201,7 @@ end
 
 function elemof(
     X::AbstractMatrix{T},
-    intervals::AbstractVector{Interval{T}};
-    usemmap=false,
+    intervals::AbstractVector{Interval{T}},
 ) where {T<:Number}
     # This has almost no performance penalty but allows me to use `@inbounds`
     # and unsafe `_elemof` below.
@@ -227,17 +210,7 @@ function elemof(
     axisN = axes(X, 2)
     axisK = eachindex(intervals)
 
-    if usemmap
-        @error """Since I switched to `@inbounds` and want to create `out`
-               safely, I would change the `mmap` call but since I don't use that
-               right now anyways, I'll defer it to future David, if he needs
-               it."""
-        error("memmap not supported any more (see comment)")
-        (path_out, io_out) = mktemp(tempdir())
-        out = mmap(io_out, Matrix{Bool}, (N, K))
-    else
-        out = similar(Array{Bool}, (axisN, axisK))
-    end
+    out = similar(Array{Bool}, (axisN, axisK))
 
     # Outer loop should go over columns and inner loop over rows. See
     # https://docs.julialang.org/en/v1/manual/performance-tips/#man-performance-column-major
