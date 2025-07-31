@@ -663,7 +663,6 @@ function draw_intervals(
         if verbosity >= 10
             @info "Removing fully overlapped intervals …"
         end
-        # Note that we have to `hcat` `M_` because it is a vector of vectors.
         remove_fully_overlapped(intervals, X; matching_matrix=M_)
     else
         intervals, M_
@@ -695,21 +694,50 @@ function remove_fully_overlapped(
         matching_matrix = elemof(X, intervals)
     end
 
+    N, K = size(matching_matrix)
+
     # Avoid copying the intervals multiple times by creating and manipulating a
     # view.
     view_intervals = view(intervals, :)
 
     k = 1
-    while k < length(view_intervals)
-        idxs = (1:length(view_intervals) .!= k)
-        # Compute the bit vector of what the other not-yet-marked-for-removal rules
-        # match.
-        m_others = any(view(matching_matrix, :, idxs); dims=2)
-        # Check whether the current rule matches anything that the others do not
-        # match. If not, mark it for removal.
-        if !any(view(matching_matrix, :, k) .&& .!m_others)
-            matching_matrix = view(matching_matrix, :, idxs)
-            view_intervals = view(view_intervals, idxs)
+    while k <= length(view_intervals)
+        idxs_others = (1:length(view_intervals) .!= k)
+        # Matching vector of the currently considered rule.
+        m_this = view(matching_matrix, :, k)
+        # Matching matrix of all the other rules.
+        m_others = view(matching_matrix, :, idxs_others)
+
+        # Consider to not keep the condition by default.
+        keep = false
+        # Iterate over all data points.
+        for n in 1:N
+            # If the currently considered rule matches input n …
+            if m_this[n]
+                others_match = false
+                # … go over all the other rules …
+                for k_ in 1:size(m_others, 2)
+                    # … and if any of them matches, record that.
+                    if m_others[n, k_]
+                        others_match = true
+                        break
+                    end
+                end
+
+                # If no other rule matches the current input (and the current
+                # rule does match it), we have a reason to keep the current
+                # rule and can end the loop.
+                if !others_match
+                    keep = true
+                    break
+                end
+            end
+        end
+
+        # If the current rule should not be kept, remove it.
+        if !keep
+            matching_matrix = view(matching_matrix, :, idxs_others)
+            view_intervals = view(view_intervals, idxs_others)
             # Do not increase `k` since we removed one interval (and
             # correspondingly the next one “slid” to position `k`).
         else

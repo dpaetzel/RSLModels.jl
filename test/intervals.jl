@@ -128,3 +128,60 @@ for seed in 1:30
         end
     end
 end
+
+@testset "Optimizations for remove_fully_overlapped" begin
+    # This is the old code
+    function remove_fully_overlapped_old(
+        intervals::AbstractVector{Interval{T}},
+        X::AbstractMatrix{T};
+        matching_matrix::Union{Missing,AbstractMatrix{Bool}}=missing,
+    ) where {T<:Number}
+        if ismissing(matching_matrix)
+            matching_matrix = elemof(X, intervals)
+        end
+
+        # Avoid copying the intervals multiple times by creating and manipulating a
+        # view.
+        view_intervals = view(intervals, :)
+
+        k = 1
+        while k <= length(view_intervals)
+            idxs = (1:length(view_intervals) .!= k)
+            # Compute the bit vector of what the other not-yet-marked-for-removal rules
+            # match.
+            m_others = any(view(matching_matrix, :, idxs); dims=2)
+            # Check whether the current rule matches anything that the others do not
+            # match. If not, mark it for removal.
+            if !any(view(matching_matrix, :, k) .&& .!m_others)
+                matching_matrix = view(matching_matrix, :, idxs)
+                view_intervals = view(view_intervals, idxs)
+                # Do not increase `k` since we removed one interval (and
+                # correspondingly the next one “slid” to position `k`).
+            else
+                k += 1
+            end
+        end
+
+        # Get the intervals pointed to by the view and return copies of them.
+        #
+        # Also return the matching matrix view.
+        return intervals[parentindices(view_intervals)...], matching_matrix
+    end
+
+    rng = Random.Xoshiro(8949129)
+    for _ in 1:10
+        dims = 7
+        (; bitarray, bufferX) = Intervals._alloc_draw_intervals(dims)
+        conds, _ = draw_intervals(
+            rng,
+            bufferX,
+            bitarray;
+            remove_final_fully_overlapped=false,
+        )
+        X = rand(rng, dims, 1000)
+        matches = elemof(X, conds)
+
+        @test remove_fully_overlapped(conds, X; matching_matrix=matches) ==
+              remove_fully_overlapped_old(conds, X; matching_matrix=matches)
+    end
+end
