@@ -547,49 +547,48 @@ If no `rng` is provided, use the `Random.default_rng()`.
 """
 function draw_intervals end
 
+function _alloc_draw_intervals(
+    dims,
+    # TODO Strictly speaking this should likely also depend on
+    # `length(intervals)`
+    nsamples::Int=2^dims * 128,
+    ::Type{T}=TDef,
+) where {T<:Real}
+    # Default value used by Matoušek scrambling of Sobol' sequence.
+    pad = 32
+    bitarray = Array{Int,3}(undef, pad, nsamples, dims)
+    bufferX = Matrix{T}(undef, dims, nsamples)
+
+    return (; bitarray, bufferX)
+end
+
 function draw_intervals(
     rng::AbstractRNG,
     dims::Int,
     ::Type{T}=TDef;
-    # TODO Strictly speaking this should likely also depend on
-    # `length(intervals)`
     nsamples::Int=2^dims * 128,
-    usemmap::Bool=false,
+    kwargs...,
+) where {T<:Number}
+    (; bitarray, bufferX) = Intervals._alloc_draw_intervals(dims, nsamples, T)
+    return draw_intervals(rng, bufferX, bitarray; kwargs...)
+end
+
+function draw_intervals(
+    rng::AbstractRNG,
+    bufferX::AbstractMatrix{T},
+    bitarray::AbstractArray{Int,3};
     x_min::T=xmin(T),
     x_max::T=xmax(T),
     kwargs...,
 ) where {T<:Number}
-    X::Matrix{T} = if usemmap
-        (path_X, io_X) = mktemp(tempdir())
-        X = mmap(io_X, Matrix{T}, (dims, nextpow(2, nsamples)))
+    @assert size(bufferX, 2) == size(bitarray, 2)
+    @assert size(bufferX, 1) == size(bitarray, 3)
 
-        (path_bitarray, io_bitarray) = mktemp(tempdir())
-        # Default value used by Matoušek scrambling of Sobol' sequence.
-        pad = 32
-        bitarray = mmap(io_bitarray, Array{Int,3}, (pad, nsamples, dims))
+    # Default value used by Matoušek scrambling of Sobol' sequence.
+    sobols!(rng, bufferX, bitarray)
+    bufferX .*= (x_max - x_min)
 
-        sobols!(rng, X, bitarray)
-
-        X .= X .* (x_max - x_min)
-        # TODO Consider to reenable mmapping more than just X but consider the
-        # difficulties
-        X
-    else
-        X = sobols(rng, dims; m=Int(ceil(log2(nsamples)))) .* (x_max - x_min)
-        X
-    end
-
-    # Note that `rng` will be in a different state after generating `X`
-    # depending on whether `usemmap` was used or not.
-    out = draw_intervals(rng, X; (; x_min, x_max)..., kwargs...)
-
-    # Not 100% sure whether this reassignment is necessary.
-    # X = [0.0 0.0]
-    if usemmap
-        # TODO Consider to use a finalizer here to be sure
-        close(io_X)
-        rm(path_X)
-    end
+    out = draw_intervals(rng, bufferX; (; x_min, x_max)..., kwargs...)
 
     return out
 end
