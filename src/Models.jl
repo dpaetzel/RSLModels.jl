@@ -23,6 +23,7 @@ export Model,
     match,
     mixing!,
     nrules_ndef,
+    numtype,
     output,
     output!,
     output_mean!,
@@ -114,7 +115,10 @@ Model(
     x_max=x_max,
 )
 
-# Support for future-proof serialization via JSON3.
+# Support for future-proof serialization via JSON3. Note that if I hadn't
+# changed the struct, I could just define StructTypes.Struct() and there would
+# be no need to define neither the constructor for Dict{Symbol,Any} nor the
+# pairs function.
 StructTypes.StructType(
     ::Type{
         Model{
@@ -123,7 +127,84 @@ StructTypes.StructType(
             Vector{ConstantModel{Float64}},
         },
     },
-) = StructTypes.Struct()
+) = StructTypes.DictType()
+
+"""
+    Model(dict::Dict{Symbol,Any})
+
+Constructor required for reading JSON-encoded intervals. Note that this
+explicitly only supports Float64 and returns a
+```
+Model{Float64,Vector{Interval{Float64}},Vector{ConstantModel{Float64}}}
+```
+"""
+# Apparently the formatter screws up this line resulting in a syntax error. The
+# following is broken syntax apparently:
+# function Model{
+#     Float64,
+#     Vector{Interval{Float64}},
+#     Vector{ConstantModel{Float64}},
+# }(
+#     dict::Dict{Symbol,Any},
+# )
+#! format: off
+function Model{Float64,Vector{Interval{Float64}},Vector{ConstantModel{Float64}}}(dict::Dict{Symbol,Any})
+#! format: on
+    # If no version number is stored in the serialized data yet, use 0 to signal
+    # that.
+    _version = if :_version ∉ keys(dict)
+        UInt8(0)
+    else
+        v = UInt8(dict[:_version])
+        @assert v == dict[:_version]
+        v
+    end
+
+    conds = [
+        # StructTypes/JSON3 provides any internal dicts with string keys but
+        # the constructors required by the `DictType` API require `Symbol`
+        # keys.
+        Interval{Float64}(Dict(Symbol(k) => v for (k, v) in pairs(d))) for
+        d in dict[:conditions]
+    ]
+    lomos = [
+        # StructTypes/JSON3 provides any internal dicts with string keys but
+        # the constructors required by the `DictType` API require `Symbol`
+        # keys.
+        ConstantModel{Float64}(Dict(Symbol(k) => v for (k, v) in pairs(d))) for d in dict[:local_models]
+    ]
+    x_min = convert(Float64, dict[:x_min])
+    x_max = convert(Float64, dict[:x_max])
+
+    return Model{
+        Float64,
+        Vector{Interval{Float64}},
+        Vector{ConstantModel{Float64}},
+    }(
+        _version,
+        conds,
+        lomos,
+        x_min,
+        x_max,
+    )
+end
+
+function Base.pairs(
+    model::Model{T,V1,V2},
+) where {
+    T<:Number,
+    V1<:AbstractVector{Interval{T}},
+    V2<:AbstractVector{ConstantModel{T}},
+}
+    # Supposedly alloc-free.
+    return Base.pairs(
+        NamedTuple{fieldnames(typeof(model))}(
+            ntuple(i -> getfield(model, i), Val(fieldcount(typeof(model)))),
+        ),
+    )
+end
+
+numtype(::Model{T}) where {T} = T
 
 """
 Number of nondefault rules in the model.

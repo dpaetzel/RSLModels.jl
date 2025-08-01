@@ -57,9 +57,53 @@ const CONSTANTMODEL_SCHEMA_VERSION::UInt8 = UInt8(1)
     end
 end
 
-# Support for future-proof serialization via JSON3.
+# Support for future-proof serialization via JSON3. Note that if I hadn't
+# changed the struct (for ConstantModel I only added the _version tag, but other
+# structs were modified more), I could just define StructTypes.Struct() and
+# there would be no need to define neither the constructor for Dict{Symbol,Any}
+# nor the pairs function.
 StructTypes.StructType(::Type{<:ConstantModel{T}}) where {T<:Number} =
-    StructTypes.Struct()
+    StructTypes.DictType()
+
+"""
+    ConstantModel{Float64}(dict::Dict{Symbol,Any})
+
+Constructor required for reading JSON-encoded intervals. Note that this
+explicitly only supports Float64.
+"""
+function ConstantModel{Float64}(dict::Dict{Symbol,Any})
+    # If no version number is stored in the serialized data yet, use 0 to signal
+    # that.
+    _version = if :_version ∉ keys(dict)
+        UInt8(0)
+    else
+        v = UInt8(dict[:_version])
+        @assert v == dict[:_version]
+        v
+    end
+
+    dist_out = Normal{Float64}(
+        convert(Float64, dict[:dist_out]["μ"]),
+        convert(Float64, dict[:dist_out]["σ"]),
+    )
+    coef_mix = convert(Float64, dict[:coef_mix])
+
+    return ConstantModel{Float64}(
+        _version,
+        dist_out,
+        coef_mix,
+        dict[:isdefault],
+    )
+end
+
+function Base.pairs(lomo::ConstantModel{T}) where {T<:Real}
+    # Supposedly alloc-free.
+    return Base.pairs(
+        NamedTuple{fieldnames(typeof(lomo))}(
+            ntuple(i -> getfield(lomo, i), Val(fieldcount(typeof(lomo)))),
+        ),
+    )
+end
 
 """
     draw_constantmodel([rng::AbstractRNG], T=TDef; isdefault=false)

@@ -113,9 +113,54 @@ Interval(
     uopen::BitVector=falses(length(ubound)),
 ) where {T<:Number} = Interval{T}(lbound, ubound; isdefault, lopen, uopen)
 
-# Support for future-proof serialization via JSON3.
-StructTypes.StructType(::Type{<:Interval{T}}) where {T<:Number} =
-    StructTypes.Struct()
+# Support for future-proof serialization via JSON3. Note that if I hadn't
+# changed the struct (for Intervals I only added the _version tag, but other
+# structs were modified more), I could just define StructTypes.Struct() and
+# there would be no need to define neither the constructor for Dict{Symbol,Any}
+# nor the pairs function.
+StructTypes.StructType(::Type{Interval{T}}) where {T<:Real} =
+    StructTypes.DictType()
+
+"""
+    Interval{Float64}(dict::Dict{Symbol,Any})
+
+Constructor required for reading JSON-encoded intervals. Note that this
+explicitly only supports Float64.
+"""
+function Interval{Float64}(dict::Dict{Symbol,Any})
+    # If no version number is stored in the serialized data yet, use 0 to signal
+    # that.
+    _version = if :_version ∉ keys(dict)
+        UInt8(0)
+    else
+        v = UInt8(dict[:_version])
+        @assert v == dict[:_version]
+        v
+    end
+
+    lbound = convert(Vector{Float64}, dict[:lbound])
+    ubound = convert(Vector{Float64}, dict[:ubound])
+    lopen = convert(BitVector, dict[:lopen])
+    uopen = convert(BitVector, dict[:lopen])
+
+    return Interval{Float64}(
+        _version,
+        lbound,
+        ubound,
+        lopen,
+        uopen,
+        dict[:isdefault],
+    )
+end
+
+function Base.pairs(intrvl::Interval{T}) where {T<:Real}
+    # Supposedly alloc-free.
+    return Base.pairs(
+        NamedTuple{fieldnames(typeof(intrvl))}(
+            ntuple(i -> getfield(intrvl, i), Val(fieldcount(typeof(intrvl)))),
+        ),
+    )
+end
 
 function Base.convert(
     ::Type{Interval{T2}},

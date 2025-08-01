@@ -33,11 +33,11 @@ using JSON3
 end
 
 @testset "Models.Serialization protocol" begin
-    function serlz_deserlz(model, T=Float64)
+    function serlz_deserlz(model)
         io = IOBuffer()
         serializemodel(io, model)
         seekstart(io)
-        return deserializemodel(io, T)
+        return deserializemodel(io)
     end
 
     rng = Random.Xoshiro(6238274)
@@ -62,10 +62,15 @@ end
     modelviews1 = Model(copy(condsview), lomosview; model.x_min, model.x_max)
     @test modelviews1 == serlz_deserlz(modelviews1)
 
-    # What about other number types?
+    # This should issue a warning.
     model = draw_model(3, Float32)
-    @test model == serlz_deserlz(model, Float32)
-
-    # (Very likely) Not the same due to different precision.
-    @test model != serlz_deserlz(model, Float64)
+    @test_logs (
+        :warn,
+        r"Serializing model with number type .*, but deserialization will always convert to Float64",
+    ) serializemodel(model)
+    io = IOBuffer()
+    @test_logs (
+        :warn,
+        r"Serializing model with number type .*, but deserialization will always convert to Float64",
+    ) serializemodel(io, model)
 end
