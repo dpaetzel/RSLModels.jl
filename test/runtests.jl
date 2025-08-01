@@ -1,5 +1,4 @@
 using Test
-using TestSetExtensions
 
 # Use selective testing setup similar to BetaML.jl.
 function addtests(args, name)
