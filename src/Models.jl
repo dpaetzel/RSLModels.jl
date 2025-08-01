@@ -1,10 +1,13 @@
 module Models
 
+include("Models/Serialization.jl")
+
 using AutoHashEquals
 using Distributions
 using LandscapeSimple
 using Mmap
 using Random
+using StructTypes
 
 using ..AbstractModels
 using ..Intervals
@@ -30,26 +33,33 @@ const TDef = Intervals.TDef
 const xmin = Intervals.xmin
 const xmax = Intervals.xmax
 
+# Bump this on every breaking change to the Model struct.
+const MODEL_SCHEMA_VERSION::UInt8 = UInt8(1)
+
 @auto_hash_equals struct Model{
     T<:Number,
     # AbstractVectors because we want to allow views here.
     V1<:AbstractVector{Interval{T}},
     V2<:AbstractVector{ConstantModel{T}},
 }
+    _version::UInt8
     conditions::V1
     local_models::V2
     x_min::T
     x_max::T
+
     function Model{T,V1,V2}(
+        _version::UInt8,
         conditions::V1,
-        local_models::V2;
-        x_min=xmin(T),
-        x_max=xmax(T),
+        local_models::V2,
+        x_min,
+        x_max,
     ) where {
         T<:Number,
         V1<:AbstractVector{Interval{T}},
         V2<:AbstractVector{ConstantModel{T}},
     }
+        # When constructing models, do some checks.
         dims = Intervals.dimensions(conditions[1])
         if length(conditions) != length(local_models)
             error(
@@ -57,10 +67,39 @@ const xmax = Intervals.xmax
             )
         elseif !all(Intervals.dimensions.(conditions) .== dims)
             error("conditions have to have the same dimension")
+        else
+            return new(_version, conditions, local_models, x_min, x_max)
         end
-        return new(conditions, local_models, x_min, x_max)
     end
 end
+
+Model{T,V1,V2}(
+    conditions::V1,
+    local_models::V2,
+    x_min,
+    x_max,
+) where {
+    T<:Number,
+    V1<:AbstractVector{Interval{T}},
+    V2<:AbstractVector{ConstantModel{T}},
+} = Model{T,V1,V2}(
+    MODEL_SCHEMA_VERSION,
+    conditions,
+    local_models,
+    x_min,
+    x_max,
+)
+
+Model{T,V1,V2}(
+    conditions::V1,
+    local_models::V2;
+    x_min=xmin(T),
+    x_max=xmax(T),
+) where {
+    T<:Number,
+    V1<:AbstractVector{Interval{T}},
+    V2<:AbstractVector{ConstantModel{T}},
+} = Model{T,V1,V2}(conditions, local_models, x_min, x_max)
 
 # Convenience so that I don't have to write `Model{<complicated types>}`.
 Model(
@@ -74,6 +113,17 @@ Model(
     x_min=x_min,
     x_max=x_max,
 )
+
+# Support for future-proof serialization via JSON3.
+StructTypes.StructType(
+    ::Type{
+        Model{
+            Float64,
+            Vector{Interval{Float64}},
+            Vector{ConstantModel{Float64}},
+        },
+    },
+) = StructTypes.Struct()
 
 """
 Number of nondefault rules in the model.

@@ -11,6 +11,7 @@ using Memoize
 using Mmap
 using Random
 using StatsBase
+using StructTypes
 
 import LandscapeSimple: sobols!, sobols
 
@@ -43,7 +44,11 @@ function xmax(T)
     return one(T)
 end
 
+# Bump this on every breaking change to the Interval struct.
+const INTERVAL_SCHEMA_VERSION::UInt8 = UInt8(1)
+
 @auto_hash_equals struct Interval{T<:Number}
+    _version::UInt8
     lbound::Vector{T}
     ubound::Vector{T}
     lopen::BitVector
@@ -52,12 +57,14 @@ end
     # mutation etc.). I could have solved this with subtyping instead but I
     # think doing it this way leads to fewer changes being required.
     isdefault::Bool
+
     function Interval{T}(
+        _version::UInt8,
         lbound::Vector{T},
-        ubound::Vector{T};
-        isdefault::Bool=false,
-        lopen::BitVector=falses(length(lbound)),
-        uopen::BitVector=falses(length(ubound)),
+        ubound::Vector{T},
+        lopen::BitVector,
+        uopen::BitVector,
+        isdefault::Bool,
     ) where {T<:Number}
         if axes(lbound) != axes(ubound) ||
            axes(lbound) != axes(lopen) ||
@@ -68,22 +75,47 @@ end
         elseif any(lbound .> ubound)
             return error("out of order interval")
         else
-            return new(lbound, ubound, lopen, uopen, isdefault)
+            return new(_version, lbound, ubound, lopen, uopen, isdefault)
         end
     end
 end
 
-# Define an outer constructor to infer the type parameter (i.e. to not have to
-# provide `{T}`).
-function Interval(
+Interval{T}(
+    lbound::Vector{T},
+    ubound::Vector{T},
+    lopen::BitVector,
+    uopen::BitVector,
+    isdefault::Bool,
+) where {T<:Number} = Interval{T}(
+    INTERVAL_SCHEMA_VERSION,
+    lbound,
+    ubound,
+    lopen,
+    uopen,
+    isdefault,
+)
+
+Interval{T}(
     lbound::Vector{T},
     ubound::Vector{T};
     isdefault::Bool=false,
     lopen::BitVector=falses(length(lbound)),
     uopen::BitVector=falses(length(ubound)),
-) where {T<:Number}
-    return Interval{T}(lbound, ubound; isdefault, lopen, uopen)
-end
+) where {T<:Number} = Interval{T}(lbound, ubound, lopen, uopen, isdefault)
+
+# Define an outer constructor to infer the type parameter (i.e. to not have to
+# provide `{T}`).
+Interval(
+    lbound::Vector{T},
+    ubound::Vector{T};
+    isdefault::Bool=false,
+    lopen::BitVector=falses(length(lbound)),
+    uopen::BitVector=falses(length(ubound)),
+) where {T<:Number} = Interval{T}(lbound, ubound; isdefault, lopen, uopen)
+
+# Support for future-proof serialization via JSON3.
+StructTypes.StructType(::Type{<:Interval{T}}) where {T<:Number} =
+    StructTypes.Struct()
 
 function Base.convert(
     ::Type{Interval{T2}},

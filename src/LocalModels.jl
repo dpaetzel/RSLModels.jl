@@ -6,6 +6,7 @@ using LinearAlgebra
 using Mmap
 using Random
 using StatsBase
+using StructTypes
 
 using ..AbstractModels
 
@@ -19,33 +20,46 @@ inputs (i.e. only the number of inputs matters for this function).
 
 TDef = Float64
 
+# Bump this on every breaking change to the ConstantModel struct.
+const CONSTANTMODEL_SCHEMA_VERSION::UInt8 = UInt8(1)
+
 @auto_hash_equals struct ConstantModel{T<:Number}
+    _version::UInt8
     "Output distribution."
     dist_out::Normal{T}
     "Mixing coefficient."
     coef_mix::T
-    # Whether this is a default rule (and should thus not undergo mixing
-    # coefficient fixing).
+    "Whether this is a default rule."
     isdefault::Bool
+    # Have to explicitly add this constructor so that StructTypes/JSON3
+    # deserialization works (_version is extracted from the files).
+    function ConstantModel{T}(
+        _version::UInt8,
+        dist_out::Normal{T},
+        coef_mix::T,
+        isdefault::Bool,
+    ) where {T<:Number}
+        return new(_version, dist_out, coef_mix, isdefault)
+    end
     function ConstantModel{T}(
         dist_out::Normal{T},
         coef_mix::T,
-        # Whether this is a default rule (and should thus not undergo mixing
-        # coefficient fixing).
         isdefault::Bool,
     ) where {T<:Number}
-        return new(dist_out, coef_mix, isdefault)
+        return new(CONSTANTMODEL_SCHEMA_VERSION, dist_out, coef_mix, isdefault)
     end
     function ConstantModel{T}(
         dist_out::Normal{T},
         coef_mix::T;
-        # Whether this is a default rule (and should thus not undergo mixing
-        # coefficient fixing).
         isdefault::Bool=false,
     ) where {T<:Number}
-        return new(dist_out, coef_mix, isdefault)
+        return ConstantModel{T}(dist_out, coef_mix, isdefault)
     end
 end
+
+# Support for future-proof serialization via JSON3.
+StructTypes.StructType(::Type{<:ConstantModel{T}}) where {T<:Number} =
+    StructTypes.Struct()
 
 """
     draw_constantmodel([rng::AbstractRNG], T=TDef; isdefault=false)
