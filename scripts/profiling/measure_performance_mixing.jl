@@ -2,6 +2,7 @@ include("workload_mixing.jl")
 
 using BenchmarkTools
 using Dates
+using JSON3
 
 function main()
     timestamp = Dates.format(Dates.now(), dateformat"yyyy-mm-dd HH-MM-SS")
