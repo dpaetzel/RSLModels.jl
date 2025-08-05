@@ -1,6 +1,12 @@
 # RSLModels.jl
 
 
+Disclaimer: This code base is not in the state that I'd like it to be. It
+started out well-structured and concise with little repetition and OK'ish
+documentation but being under considerable time pressure certainly left its mark
+in the end.
+
+
 ## Generate data points for later configuring the learning task generator and `GARegressor`'s `init`: `scripts/genkdata.jl`
 
 
