@@ -29,7 +29,13 @@ function setup()
 end
 
 function workload(wmix, model, matches)
-    mixing!(wmix, model.local_models, matches)
+    # n_iter
+    for _ in 1:10
+        # size_pop
+        for _ in 1:32
+            mixing!(wmix, model.local_models, matches)
+        end
+    end
 
     return nothing
 end

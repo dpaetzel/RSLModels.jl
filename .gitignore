@@ -4,7 +4,9 @@ results/
 .devenv/
 .direnv/
 
-*.pb.gz
 docs/
 plots/
 scripts/
+
+*.pb.gz
+benchmarks.jsonl
