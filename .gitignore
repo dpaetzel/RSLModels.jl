@@ -3,3 +3,8 @@ data-remote/
 results/
 .devenv/
 .direnv/
+
+*.pb.gz
+docs/
+plots/
+scripts/
