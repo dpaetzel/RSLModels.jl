@@ -733,17 +733,10 @@ function mixing!(
     @assert length(models) == size(matching, 2)
 
     # TODO This just trusts that everything is correctly shaped
-    # @inbounds for k in axes(out, 2)
-    #     c = models[k].coef_mix
-    #     for n in axes(out, 1)
-    #         out[n, k] = matching[n, k] ? c : zero(T)
-    #     end
-    # end
-
-    coefs_mix = [models[k].coef_mix for k in eachindex(models)]
-    Threads.@threads for n in axes(out, 1)
-        @inbounds for k in axes(out, 2)
-            out[n, k] = matching[n, k] ? coefs_mix[k] : zero(T)
+    @inbounds for k in axes(out, 2)
+        c = models[k].coef_mix
+        for n in axes(out, 1)
+            out[n, k] = matching[n, k] ? c : zero(T)
         end
     end
 
