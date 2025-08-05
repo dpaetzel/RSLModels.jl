@@ -748,7 +748,8 @@ function mixing!(
     end
 
     # Normalize and handle Infs.
-    @inbounds for n in axes(out, 1)
+    # TODO Consider to precompute a few things here
+    Threads.@threads for n in axes(out, 1)
         # First pass: Detect Inf, collect sum.
         found_inf = false
         s = zero(T)
