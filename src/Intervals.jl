@@ -313,7 +313,7 @@ function elemof!(
     @assert axes(out, 1) == axes(X, 2)
 
     axisN = axes(X, 2)
-    for n in axisN
+    Threads.@threads for n in axisN
         @inbounds out[n] = _elemof(view(X, :, n), interval)
     end
     return nothing
