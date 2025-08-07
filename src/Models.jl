@@ -732,23 +732,23 @@ function mixing!(
     @assert size(out) == size(matching)
     @assert length(models) == size(matching, 2)
 
-    N, K = axes(out)
+    eachN, eachK = axes(out)
 
     # TODO This just trusts that everything is correctly shaped
-    @inbounds for k in K
+    @inbounds for k in eachK
         c = models[k].coef_mix
-        for n in N
+        for n in eachN
             out[n, k] = matching[n, k] ? c : zero(T)
         end
     end
 
     # Normalize and handle Infs.
     # TODO Consider to precompute a few things here
-    Threads.@threads for n in N
+    @inbounds for n in eachN
         # First pass: Detect Inf, collect sum.
         found_inf = false
         s = zero(T)
-        for k in K
+        for k in eachK
             v = out[n, k]
             if isinf(v)
                 found_inf = true
@@ -763,7 +763,7 @@ function mixing!(
             # Restart counting from 0, now count Infs (which will be 1s after
             # this loop, i.e. build the sum of 1s).
             s = zero(T)
-            for k in K
+            for k in eachK
                 if isinf(out[n, k])
                     out[n, k] = one(T)
                     s += one(T)
@@ -785,12 +785,12 @@ function mixing!(
         # Note that s > 0 due to expecting at least one matching rule (i.e. at
         # least the default rule).
         if s <= floatmin(T)
-            for k in K
+            for k in eachK
                 out[n, k] /= s
             end
         else
             invsum = inv(s)
-            for k in K
+            for k in eachK
                 out[n, k] *= invsum
             end
         end
