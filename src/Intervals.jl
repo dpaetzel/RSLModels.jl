@@ -195,6 +195,10 @@ interval)`.
     x::AbstractVector{T},
     interval::Interval{T},
 ) where {T<:Number}
+    lbound = interval.lbound
+    ubound = interval.ubound
+    lopen = interval.lopen
+    uopen = interval.uopen
     # Note that the `@inbounds` *should* be ok for the interval things because
     # the interval constructor ensures that all fields have the same axes.
 
@@ -203,18 +207,18 @@ interval)`.
     for dim in 1:dimensions(interval)
         # If the lower bound is truly greater than the value then we're always
         # false (independent of whether the interval is open or not).
-        if @inbounds interval.lbound[dim] > x[dim]
+        if @inbounds lbound[dim] > x[dim]
             return false
         end
         # If the interval is open, further check for equality.
-        if @inbounds interval.lopen[dim] && interval.lbound[dim] == x[dim]
+        if @inbounds lopen[dim] && lbound[dim] == x[dim]
             return false
         end
 
-        if @inbounds interval.ubound[dim] < x[dim]
+        if @inbounds ubound[dim] < x[dim]
             return false
         end
-        if @inbounds interval.uopen[dim] && interval.ubound[dim] == x[dim]
+        if @inbounds uopen[dim] && ubound[dim] == x[dim]
             return false
         end
     end
