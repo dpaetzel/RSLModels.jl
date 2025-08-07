@@ -204,21 +204,19 @@ interval)`.
 
     # This has been made enormously ugly by the fact that I need to allow for
     # closed/open options at the bound level.
-    for dim in 1:dimensions(interval)
+    @inbounds for dim in 1:dimensions(interval)
+        xd = x[dim]
+        lboundd = lbound[dim]
+        uboundd = ubound[dim]
+
         # If the lower bound is truly greater than the value then we're always
         # false (independent of whether the interval is open or not).
-        if @inbounds lbound[dim] > x[dim]
-            return false
-        end
-        # If the interval is open, further check for equality.
-        if @inbounds lopen[dim] && lbound[dim] == x[dim]
-            return false
-        end
-
-        if @inbounds ubound[dim] < x[dim]
-            return false
-        end
-        if @inbounds uopen[dim] && ubound[dim] == x[dim]
+        if (xd < lboundd) ||
+           # If the interval is open, further check for equality.
+           (lopen[dim] && lboundd == xd) ||
+           # Analogously for the upper bound.
+           (uboundd < xd) ||
+           (uopen[dim] && uboundd == xd)
             return false
         end
     end
