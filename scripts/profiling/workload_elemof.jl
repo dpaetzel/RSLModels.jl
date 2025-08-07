@@ -28,8 +28,8 @@ end
 
 function workload(out, X, intervals)
     for _ in 1:1000
-        for interval in intervals
-            Intervals.elemof!(out, X, interval)
+        for k in eachindex(intervals)
+            Intervals.elemof!(out, X, intervals[k])
         end
     end
 
