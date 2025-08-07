@@ -315,8 +315,9 @@ function elemof!(
     @assert axes(out, 1) == axes(X, 2)
 
     axisN = axes(X, 2)
-    Threads.@threads for n in axisN
-        @inbounds out[n] = _elemof(view(X, :, n), interval)
+    # Threads.@threads may not cut it here.
+    @inbounds for n in axisN
+        out[n] = _elemof(view(X, :, n), interval)
     end
     return nothing
 end
