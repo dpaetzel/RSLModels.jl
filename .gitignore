@@ -9,4 +9,4 @@ plots/
 scripts/
 
 *.pb.gz
-benchmarks.jsonl
+benchmarks*.jsonl
