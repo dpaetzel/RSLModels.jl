@@ -112,21 +112,10 @@ function mixing!(
     # Note that s > 0 due to expecting at least one matching rule (i.e. at
     # least the default rule).
     #
-    # First, transform s[n] into its inverse. If s[n] is a subnormal number, we
-    # have to do 1/s[n] to not get NaN or Inf. Why not always 1/s[n]? Division
-    # is slower by a considerable factor than multiplication.
-    fm = floatmin(T)
-    @inbounds for n in 1:N
-        sn = s[n]
-        # sn > 0 by assumption (at least the default rule matches and I think it
-        # is (safe to) assume(d) that coef_mix is never 0).
-        s[n] = sn <= fm ? oneT / sn : inv(sn)
-    end
-
     # Do the actual normalisation (contiguous writes, column by column).
     @inbounds for k in 1:K
         @inbounds @simd for n in 1:N
-            out[n, k] *= s[n]
+            out[n, k] /= s[n]
         end
     end
     return out
