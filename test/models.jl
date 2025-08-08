@@ -7,51 +7,45 @@ using RSLModels.Models
 using RSLModels.Utils
 using RSLModels.Intervals
 
-dims = 5
-model = draw_model(dims)
+@testset "Shapes" begin
+    rng = Random.Xoshiro(384713)
+    dims = 5
+    model = draw_model(rng, dims)
 
-T = Float64
-N = 100
-K = length(model.conditions)
-X = rand(T, dims, N)
+    T = Float64
+    N = 100
+    K = length(model.conditions)
+    X = rand(rng, T, dims, N)
 
-@test size(output(model, X)) == (N,)
-@test size(output_mean(model, X)) == (N,)
+    @test size(output(model, X)) == (N,)
+    @test size(output_mean(model, X)) == (N,)
 
-M = Models.match(model, X)
-@test size(output(model, X; matching_matrix=M)) == (N,)
-@test size(output_mean(model, X; matching_matrix=M)) == (N,)
+    M = Models.match(model, X)
+    @test size(output(model, X; matching_matrix=M)) == (N,)
+    @test size(output_mean(model, X; matching_matrix=M)) == (N,)
+end
 
-@test all(output_variance(model, X) .>= 0)
+@testset "Statistical properties" begin
+    rng = Random.Xoshiro(3843)
+    dims = 5
+    model = draw_model(rng, dims)
+    T = Float64
+    N = 100
+    K = length(model.conditions)
+    X = rand(rng, T, dims, N)
 
-# Check determinism.
-
-seed = 1123
-y1 = output(Random.Xoshiro(seed), model, X)
-y2 = output(Random.Xoshiro(seed), model, X)
-@test all(y1 .== y2)
-
-# `usemmap` should not change the result.
-
-# seed = 1123
-# y1 = output(Random.Xoshiro(seed), model, X; usemmap=true)
-# y2 = output(Random.Xoshiro(seed), model, X; usemmap=false)
-# @test all(y1 .== y2)
-
-# seed = 1122
-# X1 = Models.draw_inputs(Random.Xoshiro(seed), model, 200; usemmap=true)
-# X2 = Models.draw_inputs(Random.Xoshiro(seed), model, 200; usemmap=false)
-# @test all(X1 .== X2)
+    @test all(Models.output_variance(model, X) .>= 0)
+end
 
 @testset "Model output types" begin
     dims = 3
     for T in [Float32, Float64],
         model in [draw_model(dims, T), draw_model_independent(dims, 7, T)]
 
-        n = 100
+        N = 100
 
-        @test Models.drawinputs(model, n) isa AbstractMatrix{T}
-        X, y, matching_matrix = drawdata(model, n)
+        @test Models.drawinputs(model, N) isa AbstractMatrix{T}
+        X, y, matching_matrix = drawdata(model, N)
         @test X isa AbstractMatrix{T}
         @test y isa AbstractVector{T}
         @test matching_matrix isa AbstractMatrix{Bool}
@@ -65,23 +59,39 @@ y2 = output(Random.Xoshiro(seed), model, X)
 end
 
 @testset "Model output shapes" begin
-    dims = 3
-    for model in [draw_model(dims), draw_model_independent(dims, 7, T)]
-        n = 100
-        X = rand(T, dims, n)
+    rng = Random.Xoshiro(384888713)
+    T = Float64
 
-        @test size(output(model, X)) == (n,)
-        @test size(output_dist(model, X)) == (n,)
-        @test size(output_mean(model, X)) == (n,)
-        @test size(output_variance(model, X)) == (n,)
+    dims = 3
+    for model in
+        [draw_model(rng, dims), draw_model_independent(rng, dims, 7, T)]
+        N = 100
+        X = rand(rng, T, dims, N)
+
+        @test size(output(rng, model, X)) == (N,)
+        @test size(output_dist(model, X)) == (N,)
+        @test size(output_mean(model, X)) == (N,)
+        @test size(output_variance(model, X)) == (N,)
     end
 end
 
 @testset "Determinism" begin
+    T = Float64
+    rng = Random.Xoshiro(384888713)
+    dims = 5
+    N = 100
+    model = draw_model(rng, dims)
+
     seed = 1122
     X1 = Models.drawinputs(Random.Xoshiro(seed), model)
     X2 = Models.drawinputs(Random.Xoshiro(seed), model)
     @test X1 == X2
+
+    seed = 1123
+    X = rand(rng, T, dims, N)
+    y1 = output(Random.Xoshiro(seed), model, X)
+    y2 = output(Random.Xoshiro(seed), model, X)
+    @test all(y1 .== y2)
 end
 
 @testset "Optimizations for mixing(…)" begin
@@ -90,6 +100,7 @@ end
     DX = 3
     N = 300
     X = rand(rng, DX, N)
+    T = Float64
 
     model = draw_model(rng, DX)
     K = length(model.conditions)
@@ -97,7 +108,8 @@ end
     matching_matrix = Models.match(model, X)
 
     wmix = Matrix{Float64}(undef, size(matching_matrix)...)
-    result = Models.mixing!(wmix, models, matching_matrix)
+    scratch = Models.MixingScratch{T}(N)
+    result = Models.mixing!(wmix, models, matching_matrix; scratch)
 
     # Old, less efficient computation.
     wmix = [model.coef_mix for model in models]
@@ -135,17 +147,20 @@ end
         matching = Models.match(model, X)
         out = Matrix{T}(undef, N, K)
         models = model.local_models
+        scratch = Models.MixingScratch{T}(N)
 
-        return (; out, models, matching)
+        return (; out, models, matching, scratch)
     end
-    (; out, models, matching) = setup(rng)
-    allocated = @ballocated Models.mixing!($out, $models, $matching)
+    (; out, models, matching, scratch) = setup(rng)
+    allocated =
+        @ballocated Models.mixing!($out, $models, $matching; scratch=$scratch)
     @test allocated == 0
 end
 
 @testset "Optimizations for output_variance(…)" begin
     rng = Random.Xoshiro(1258345818)
 
+    T = Float64
     DX = 3
     N = 300
     X = rand(rng, DX, N)
@@ -198,6 +213,7 @@ end
 end
 
 @testset "Optimizations for output_mean(…)" begin
+    T = Float64
     rng = Random.Xoshiro(231345818)
 
     DX = 3
