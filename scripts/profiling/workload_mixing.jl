@@ -25,15 +25,17 @@ function setup()
 
     matches = Models.match(model, X)
 
-    return (; wmix, model, matches)
+    scratch = Models.MixingScratch{Float64}(N)
+
+    return (; wmix, model, matches, scratch)
 end
 
-function workload(wmix, model, matches)
+function workload(wmix, model, matches, scratch)
     # n_iter
     for _ in 1:10
         # size_pop
         for _ in 1:32
-            mixing!(wmix, model.local_models, matches)
+            mixing!(wmix, model.local_models, matches; scratch)
         end
     end
 

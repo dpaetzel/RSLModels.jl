@@ -724,7 +724,7 @@ function output_variance!(
     return out
 end
 
-include("mixing_old.jl")
+include("mixing.jl")
 
 """
 Check the matching matrix for all data points being matched by at least one
