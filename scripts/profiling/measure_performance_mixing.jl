@@ -28,9 +28,7 @@ function main()
     # the first one) because the first one is a warmup (compile) run.
     #
     # This performs GC in-between the runs.
-    bmark =
-        @benchmarkable workload($params...) evals = 1 samples = 7 seconds = Inf
-    trial = run(bmark)
+    trial = @benchmark workload($params...)
 
     # https://juliaci.github.io/BenchmarkTools.jl/dev/manual/#Which-estimator-should-I-use?
     # says minimum and median are probably most stable.
