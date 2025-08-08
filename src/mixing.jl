@@ -41,21 +41,18 @@ function mixing!(
     fill!(out, zero(T))
 
     # Detect if any column uses Inf (Infs should be seldom and we can save quite
-    # some CPU cycles by branching based on that). btw store coefs for cheaper
-    # access.
+    # some CPU cycles by branching based on that).
     any_inf = false
-    coefs = Vector{T}(undef, K)
     @inbounds for k in 1:K
-        c = models[k].coef_mix
-        coefs[k] = c
-        any_inf |= isinf(c)
+        any_inf |= isinf(models[k].coef_mix)
     end
 
     if any_inf
         # First pass: Detect Infs, count Infs per data point, write 1 to out
         # where Inf.
         @inbounds for k in 1:K
-            if isinf(coefs[k])
+            c = models[k].coef_mix
+            if isinf(c)
                 # Go over all data points.
                 for n in 1:N
                     if matching[n, k]
@@ -72,7 +69,7 @@ function mixing!(
         # Second pass: Write rows without Infs. Accumulate sums for non-Inf
         # rows.
         @inbounds for k in 1:K
-            c = coefs[k]
+            c = models[k].coef_mix
             # Skip all-Inf columns entirely.
             if !isinf(c)
                 # Go over all data points.
@@ -97,7 +94,7 @@ function mixing!(
         # Fast path: No Infs at all ⇒ Can do writing and summing in a single
         # pass.
         @inbounds for k in 1:K
-            c = coefs[k]
+            c = models[k].coef_mix
             @inbounds for n in 1:N
                 if matching[n, k]
                     out[n, k] = c
