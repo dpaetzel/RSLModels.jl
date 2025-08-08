@@ -51,7 +51,7 @@ function main()
     push!(entry, "git_msg" => gitmsg)
     push!(entry, "timestamp" => timestamp)
 
-    open("benchmarks.jsonl", "a") do io
+    open("benchmarks_mixing.jsonl", "a") do io
         JSON3.write(io, sort(Dict(entry)))
         return write(io, "\n")
     end
