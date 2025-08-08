@@ -98,7 +98,7 @@ function mixing!(
         # pass.
         @inbounds for k in 1:K
             c = coefs[k]
-            @inbounds @simd for n in 1:N
+            @inbounds for n in 1:N
                 if matching[n, k]
                     out[n, k] = c
                     s[n] += c
