@@ -153,6 +153,19 @@ function Interval{Float64}(dict::Dict{Symbol,Any})
     )
 end
 
+# Note: `<` on tuples is lexicographic (i.e. compares first element first and
+# only if tied, then second element). `<` on vectors is also lexicographic.
+"""
+    isless(i1::Interval, i2::Interval)
+
+Compares lexicographically in this order: `lbound`, `lopen`, `ubound`, `uopen`.
+
+Ignores the `_version` field.
+"""
+Base.isless(i1::Interval, i2::Interval) =
+    (i1.lbound, i1.lopen, i1.ubound, i1.uopen) <
+    (i2.lbound, i2.lopen, i2.ubound, i2.uopen)
+
 function Base.pairs(intrvl::Interval{T}) where {T<:Real}
     # Supposedly alloc-free.
     return Base.pairs(
