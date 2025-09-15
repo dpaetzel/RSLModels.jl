@@ -1,4 +1,4 @@
-# Scratch holder so you can reuse across calls (avoid allocs)
+# Convenience struct for `mixing!`'s scratch buffers.
 struct MixingScratch{T<:AbstractFloat}
     s::Vector{T}
     hasinf::BitVector

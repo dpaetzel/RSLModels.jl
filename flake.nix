@@ -66,6 +66,37 @@
               #       end
               #   "
               # '';
+
+              scripts.jsetup= {
+                exec = ''
+                  flock /tmp/RunRSLBench-just-setup.lock sh -c '\
+                      set -e; \
+                      echo "Acquired setup lock."; \
+                      julia --project=. --eval "using Pkg; Pkg.instantiate()"; \
+                      echo "Setup complete, releasing setup lock."; \
+                  '
+                '';
+                package = pkgs.fish;
+                binary = "fish";
+              };
+
+              scripts."j.".exec = ''
+                jsetup && exec julia --project=. "$@"
+              '';
+
+              scripts.profiledissim.exec = ''
+                j. \
+                  --startup-file=no \
+                  --threads=8 \
+                  scripts/profiling/profile_dissim.jl
+              '';
+
+              scripts.bmarkdissim.exec = ''
+                j. \
+                  --startup-file=no \
+                  --threads=8 \
+                  scripts/profiling/measure_performance_dissim.jl
+              '';
             }];
           };
 
