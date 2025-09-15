@@ -12,6 +12,7 @@ include("Intervals.jl")
 include("LocalModels.jl")
 include("Models.jl")
 include("Plots.jl")
+include("Scores.jl")
 include("ScoresLiterate.jl")
 # We do this by hand for now, too much weird code in that module.
 # include("Transformers.jl")

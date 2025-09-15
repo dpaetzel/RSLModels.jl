@@ -1,7 +1,7 @@
 using Random
 using Distributions
 using RSLModels.Models
-using RSLModels.ScoresLiterate
+using RSLModels.Scores
 using RSLModels.Utils
 
 function setup()
@@ -31,11 +31,7 @@ end
 function workload(X, models)
     for i in 1:length(models)
         for j in i:length(models)
-            ScoresLiterate.dissim(
-                models[i].conditions,
-                models[j].conditions,
-                X,
-            )
+            Scores.dissim(models[i].conditions, models[j].conditions, X)
         end
     end
 
