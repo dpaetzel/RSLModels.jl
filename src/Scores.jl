@@ -108,9 +108,14 @@ function dissim_cond_pairwise(
     intervals2,
     X::AbstractMatrix{T},
 ) where {T<:Real}
-    if isempty(intervals1) && isempty(intervals2)
+    # Build a matrix of all pairwise dissimilarities.
+    K1 = length(intervals1)
+    K2 = length(intervals2)
+    dissims = fill(convert(T, Inf), (K1, K2))
+
+    if isempty(intervals1) || isempty(intervals2)
         @warn "Empty condset in dissim"
-        return NaN
+        return dissims
     end
 
     DX = dimensions(intervals1[1])
@@ -120,11 +125,6 @@ function dissim_cond_pairwise(
     for interval in intervals2
         @assert dimensions(interval) == DX "incompatible dimensionalities"
     end
-
-    # Build a matrix of all pairwise dissimilarities.
-    K1 = length(intervals1)
-    K2 = length(intervals2)
-    dissims = fill(convert(T, Inf), (K1, K2))
 
     # Preallocate once for all intervals.
     hul = Interval{T}(undef, DX)
