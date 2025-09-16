@@ -10,15 +10,15 @@ function main()
 
     params = setup()
     # Compile.
-    workload(params...)
+    workload(params)
 
     # Defaults.
     # Profile.init(10^7, 0.001)
     Profile.init(10^8, 0.12)
     Profile.clear()
     @info "Starting and profiling workload …"
-    @profile workload(params...)
-    @profile workload(params...)
+    @profile workload(params)
+    @profile workload(params)
     fname = "$timestamp $git profile.pb.gz"
     @info "Writing profile to $fname …"
     pprof(; web=false, out=fname)

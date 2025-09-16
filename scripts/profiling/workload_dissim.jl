@@ -29,7 +29,7 @@ function setup()
     return (; X, models)
 end
 
-function workload(X, models)
+function workload((; X, models))
     for i in 1:length(models)
         for j in i:length(models)
             Scores.dissim(models[i].conditions, models[j].conditions, X)

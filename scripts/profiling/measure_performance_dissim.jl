@@ -28,7 +28,7 @@ function main()
     # the first one) because the first one is a warmup (compile) run.
     #
     # This performs GC in-between the runs.
-    trial = @benchmark workload($params...) evals = 1 samples = 3 seconds = Inf
+    trial = @benchmark workload($params) evals = 1 samples = 3 seconds = Inf
     println(trial)
 
     # https://juliaci.github.io/BenchmarkTools.jl/dev/manual/#Which-estimator-should-I-use?
