@@ -87,14 +87,12 @@
               scripts.profiledissim.exec = ''
                 j. \
                   --startup-file=no \
-                  --threads=8 \
                   scripts/profiling/profile_dissim.jl
               '';
 
               scripts.bmarkdissim.exec = ''
                 j. \
                   --startup-file=no \
-                  --threads=8 \
                   scripts/profiling/measure_performance_dissim.jl
               '';
             }];
