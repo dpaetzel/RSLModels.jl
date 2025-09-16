@@ -16,7 +16,6 @@ if "all" in ARGS
     @info "Running ALL tests available"
 end
 
-for name in
-    ["localmodels", "intervals", "models", "scoresliterate", "serialize"]
+for name in ["localmodels", "intervals", "models", "scores", "serialize"]
     addtests(ARGS, name)
 end
