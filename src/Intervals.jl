@@ -51,6 +51,8 @@ const INTERVAL_SCHEMA_VERSION::UInt8 = UInt8(1)
     _version::UInt8
     lbound::Vector{T}
     ubound::Vector{T}
+    # TODO Change this to Vector{Bool} because writes are ~5–15% faster (traded for
+    # slighly more mem)
     lopen::BitVector
     uopen::BitVector
     # Whether this belongs to the default rule (and should thus not undergo
@@ -77,6 +79,18 @@ const INTERVAL_SCHEMA_VERSION::UInt8 = UInt8(1)
         else
             return new(_version, lbound, ubound, lopen, uopen, isdefault)
         end
+    end
+
+    # Useful for preallocations.
+    function Interval{T}(::UndefInitializer, DX) where {T<:Real}
+        return new(
+            INTERVAL_SCHEMA_VERSION,
+            Vector{T}(undef, DX),
+            Vector{T}(undef, DX),
+            BitVector(undef, DX),
+            BitVector(undef, DX),
+            false,
+        )
     end
 end
 
@@ -903,6 +917,113 @@ function hull(interval1, interval2)
     uopen = reshape(uopens[idx_ubound], dims)
 
     return Interval(lbound, ubound; lopen=lopen, uopen=uopen)
+end
+
+"""
+The hull and the traversal ranges (to reduce recomputation).
+"""
+function hull_traversalranges!(
+    out_hull::Interval{T},
+    out_trange_l::Interval{T},
+    out_trange_u::Interval{T},
+    interval1::Interval{T},
+    interval2::Interval{T},
+) where {T}
+    @assert dimensions(interval1) ==
+            dimensions(interval2) ==
+            dimensions(out_hull) ==
+            dimensions(out_trange_l) ==
+            dimensions(out_trange_u)
+
+    # Ugly but avoids field lookups.
+    lbound1, lbound2 = interval1.lbound, interval2.lbound
+    ubound1, ubound2 = interval1.ubound, interval2.ubound
+    lopen1, lopen2 = interval1.lopen, interval2.lopen
+    uopen1, uopen2 = interval1.uopen, interval2.uopen
+
+    lbound_hull = out_hull.lbound
+    ubound_hull = out_hull.ubound
+    lopen_hull = out_hull.lopen
+    uopen_hull = out_hull.uopen
+
+    lbound_trange_l = out_trange_l.lbound
+    ubound_trange_l = out_trange_l.ubound
+    lopen_trange_l = out_trange_l.lopen
+    uopen_trange_l = out_trange_l.uopen
+
+    lbound_trange_u = out_trange_u.lbound
+    ubound_trange_u = out_trange_u.ubound
+    lopen_trange_u = out_trange_u.lopen
+    uopen_trange_u = out_trange_u.uopen
+
+    # This assumes same indices for lbounds, ubound, lopen, uopen of both
+    # input intervals and the outputs.
+    @inbounds for d in eachindex(lbound1)
+        l1, l2 = lbound1[d], lbound2[d]
+        lo1, lo2 = lopen1[d], lopen2[d]
+        if l1 < l2
+            lbound_hull[d] = l1
+            lopen_hull[d] = lo1
+            lbound_trange_l[d] = l1
+            lopen_trange_l[d] = lo1
+            ubound_trange_l[d] = l2
+            uopen_trange_l[d] = lo2
+        elseif l1 > l2
+            lbound_hull[d] = l2
+            lopen_hull[d] = lo2
+            lbound_trange_l[d] = l2
+            lopen_trange_l[d] = lo2
+            ubound_trange_l[d] = l1
+            uopen_trange_l[d] = lo1
+        else # l1 == l2
+            lbound_hull[d] = l1
+            # Hull is only open if both are open (“closed” wins b/c it's a
+            # larger interval).
+            lopen_hull[d] = lo1 & lo2
+            # Both trange bounds are the same.
+            lbound_trange_l[d] = l1
+            ubound_trange_l[d] = l2
+
+            # Closednes of the lower bound of the traversal range is a bit more
+            # involved here. If either bound is open, then the upper of the
+            # traversal range bounds should be open. If either bound is closed
+            # then the lower one should be closed. This way, the ordering [ < (
+            # is kept.
+            #
+            # The lower bound is open only if both are open (just like the
+            # hull).
+            lopen_trange_l[d] = lopen_hull[d]
+            # The upper bound is closed only if both are closed.
+            uopen_trange_l[d] = lo1 | lo2
+        end
+
+        u1, u2 = ubound1[d], ubound2[d]
+        uo1, uo2 = uopen1[d], uopen2[d]
+        if u1 < u2
+            ubound_hull[d] = u2
+            uopen_hull[d] = uo2
+            ubound_trange_u[d] = u2
+            uopen_trange_u[d] = uo2
+            lbound_trange_u[d] = u1
+            lopen_trange_u[d] = uo1
+        elseif u1 > u2
+            ubound_hull[d] = u1
+            uopen_hull[d] = uo1
+            ubound_trange_u[d] = u1
+            uopen_trange_u[d] = uo1
+            lbound_trange_u[d] = u2
+            lopen_trange_u[d] = uo2
+        else # u1 == u2, see notes on l1 == l2 case above.
+            ubound_hull[d] = u1
+            uopen_hull[d] = uo1 & uo2
+            ubound_trange_u[d] = u1
+            lbound_trange_u[d] = u2
+            uopen_trange_u[d] = uopen_hull[d]
+            lopen_trange_u[d] = uo1 | uo2
+        end
+    end
+
+    return out_hull, out_trange_l, out_trange_u
 end
 
 """

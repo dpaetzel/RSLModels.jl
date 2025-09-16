@@ -2,6 +2,7 @@ using Random
 using Distributions
 using RSLModels.Models
 using RSLModels.Scores
+using RSLModels.ScoresLiterate
 using RSLModels.Utils
 
 function setup()

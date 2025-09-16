@@ -14,7 +14,7 @@ function traversalcount1D(
     bound2::T,
     X::AbstractVector{T},
 ) where {T<:Number}
-    return count(min(bound1, bound2) .<= X .<= max(bound1, bound2))
+    return count(min(bound1, bound2) .<= X .&& X .<= max(bound1, bound2))
 end
 
 """
