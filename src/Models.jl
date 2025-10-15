@@ -359,31 +359,42 @@ const Ns_precomputed = Dict(
 )
 
 """
-    drawinputs([rng, ]model, N)
+Alternative precomputed values based on K<10, see manuscript.
+"""
+const Ns_precomputed_small = Dict(2 => 128, 5 => 1024, 8 => 1024, 11 => 1024)
+
+"""
+    drawinputs([rng, ]model, N; small=true)
 
 Draw inputs for the data-generating process defined by `model`.
 
 This is done such that the set of match vectors for the data points is diverse
 by drawing a much larger sample first to detect many match vectors and then
 undersampling that with match vector–based stratification.
+
+# Arguments
+
+`small` specifies whether to use the small dataset sizes based on K<10.
 """
 function drawinputs end
 
-drawinputs(model::Model{T}, N=nothing) where {T<:Real} =
-    drawinputs(Random.default_rng(), model, N)
+drawinputs(model::Model{T}, N=nothing; small=true) where {T<:Real} =
+    drawinputs(Random.default_rng(), model, N; small)
 
 function drawinputs(
     rng::AbstractRNG,
     model::Model{T},
-    N=nothing,
+    N=nothing;
+    small=true,
 ) where {T<:Real}
-    return _drawinputs(rng, model, N).X
+    return _drawinputs(rng, model, N; small).X
 end
 
 function _drawinputs(
     rng::AbstractRNG,
     model::Model{T},
-    N=nothing,
+    N=nothing;
+    small=true,
 ) where {T<:Real}
     if model.x_min != 0 || model.x_max != 1
         error(
@@ -394,10 +405,22 @@ function _drawinputs(
     DX = dimensions(model)
 
     if N == nothing
-        if haskey(Ns_precomputed, DX)
+        if small
+            if haskey(Ns_precomputed_small, DX)
+                N = Ns_precomputed_small[DX]
+            else
+                error(
+                    "no precomputed small N exists for DX=$DX, provide N " *
+                    "parameter or use `small=false`",
+                )
+            end
+        elseif haskey(Ns_precomputed, DX)
             N = Ns_precomputed[DX]
         else
-            error("no precomputed N exists for DX=$DX, provide N parameter")
+            error(
+                "no precomputed N exists for DX=$DX, provide N parameter or " *
+                "use `small=true`",
+            )
         end
     end
 
