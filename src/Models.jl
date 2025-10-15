@@ -501,15 +501,17 @@ end
 function drawdata(
     rng::AbstractRNG,
     model::Model{T},
-    N=nothing,
+    N=nothing;
+    small=true,
 ) where {T<:Number}
-    X = drawinputs(rng, model, N)
+    X = drawinputs(rng, model, N; small)
     matching_matrix = match(model, X)
     y = AbstractModels.output(rng, model, X; matching_matrix)
 
     return X, y, matching_matrix
 end
-drawdata(model, N=nothing) = drawdata(Random.default_rng(), model, N)
+drawdata(model, N=nothing; small=true) =
+    drawdata(Random.default_rng(), model, N; small)
 
 function match(model::Model{T}, X::AbstractMatrix{T}) where {T<:Number}
     N = size(X, 2)
