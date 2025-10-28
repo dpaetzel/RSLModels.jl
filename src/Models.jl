@@ -361,7 +361,7 @@ const Ns_precomputed = Dict(
 """
 Alternative precomputed values based on K<10, see manuscript.
 """
-const Ns_precomputed_small = Dict(2 => 128, 5 => 1024, 8 => 1024, 11 => 1024)
+const Ns_precomputed_small = Dict(2 => 165, 5 => 1720, 8 => 2360, 11 => 2520)
 
 """
     drawinputs([rng, ]model, N; small=true)
